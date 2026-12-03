@@ -241,6 +241,158 @@ public class ServerTests
     }
 
     [Fact]
+    public void Search_Supports_Spaces_Or_Pipe_And_Phrases()
+    {
+        var alpha = new ApiType
+        {
+            Name = "Alpha",
+            FullName = "Example.Alpha",
+            Slug = "alpha",
+            Summary = "Red",
+            Remarks = "details",
+        };
+        var beta = new ApiType
+        {
+            Name = "Beta",
+            FullName = "Example.Beta",
+            Slug = "beta",
+            Summary = "Blue details",
+        };
+        var model = new ApiModel();
+        model.Types.AddRange([alpha, beta]);
+        var db = Path.Combine(Path.GetTempPath(), $"docs-{Guid.NewGuid():N}.db");
+        try
+        {
+            using var store = new CommentStore(db);
+            var server = new DocsServer(model, store, []);
+
+            var and = server.SearchDocumentation("Alpha Red");
+            Assert.Contains("[alpha]", and);
+            Assert.DoesNotContain("[beta]", and);
+
+            var or = server.SearchDocumentation("Alpha | Beta");
+            Assert.Contains("[alpha]", or);
+            Assert.Contains("[beta]", or);
+
+            var compactOr = server.SearchDocumentation("Alpha|Beta");
+            Assert.Contains("[alpha]", compactOr);
+            Assert.Contains("[beta]", compactOr);
+
+            var phrase = server.SearchDocumentation("\"Red details\"");
+            Assert.DoesNotContain("[alpha]", phrase);
+            Assert.DoesNotContain("[beta]", phrase);
+
+            var matchingPhrase = server.SearchDocumentation("\"Blue details\"");
+            Assert.Contains("[beta]", matchingPhrase);
+            Assert.DoesNotContain("[alpha]", matchingPhrase);
+
+            var treeType = ApiTree.Build(model).Single(node => node.Slug == "alpha");
+            Assert.Equal(["Red", "details"], treeType.SearchFields);
+            Assert.Contains("\"searchFields\":[\"Red\",\"details\"]", Body(server.ApiTree()));
+
+            Assert.Equal("No results found.", server.SearchDocumentation("Alpha ИЛИ Beta"));
+        }
+        finally { File.Delete(db); }
+    }
+
+    [Fact]
+    public void Search_Ranks_Exact_Matches_First_For_And_And_Or()
+    {
+        var exact = new ApiType { Name = "Alpha", FullName = "Alpha", Slug = "exact", Summary = "Beta" };
+        var partial = new ApiType { Name = "AlphaBetaExtra", FullName = "AlphaBetaExtra", Slug = "partial" };
+        var model = new ApiModel();
+        model.Types.AddRange([partial, exact]);
+        var db = Path.Combine(Path.GetTempPath(), $"docs-{Guid.NewGuid():N}.db");
+        try
+        {
+            using var store = new CommentStore(db);
+            var server = new DocsServer(model, store, []);
+
+            foreach (var query in new[] { "Alpha Beta", "Alpha|Beta" })
+            {
+                var results = server.SearchDocumentation(query);
+                Assert.True(results.IndexOf("[exact]", StringComparison.Ordinal) <
+                    results.IndexOf("[partial]", StringComparison.Ordinal));
+            }
+        }
+        finally { File.Delete(db); }
+    }
+
+    [Fact]
+    public void Search_Ranks_Exact_Description_Phrase_Above_Partial_Names()
+    {
+        var partialType = new ApiType { Name = "ЗакрытьДокументMode", FullName = "ЗакрытьДокументMode", Slug = "partial" };
+        var serviceType = new ApiType { Name = "DocumentService", FullName = "DocumentService", Slug = "service" };
+        var closeMember = new ApiMember
+        {
+            Kind = MemberKind.Method,
+            Name = "Close",
+            FullName = "DocumentService.Close",
+            Slug = "close",
+            Summary = "Закрыть документ",
+            Owner = serviceType,
+        };
+        serviceType.Members.Add(closeMember);
+        var model = new ApiModel();
+        model.Types.AddRange([partialType, serviceType]);
+        var db = Path.Combine(Path.GetTempPath(), $"docs-{Guid.NewGuid():N}.db");
+        try
+        {
+            using var store = new CommentStore(db);
+            var server = new DocsServer(model, store, []);
+
+            foreach (var query in new[] { "Закрыть документ", "Закрыть|документ" })
+            {
+                var results = server.SearchDocumentation(query);
+                Assert.True(results.IndexOf("DocumentService/close", StringComparison.Ordinal) <
+                    results.IndexOf("[partial]", StringComparison.Ordinal));
+            }
+        }
+        finally { File.Delete(db); }
+    }
+
+    [Fact]
+    public void Search_Quoted_Phrase_With_Another_Term_Stays_Contiguous()
+    {
+        var type = new ApiType { Name = "DocumentApi", FullName = "DocumentApi", Slug = "api" };
+        var split = new ApiMember
+        {
+            Kind = MemberKind.Method,
+            Name = "Split",
+            FullName = "DocumentApi.Split",
+            Slug = "split",
+            Signature = "API",
+            Summary = "read",
+            Remarks = "data",
+            Owner = type,
+        };
+        var contiguous = new ApiMember
+        {
+            Kind = MemberKind.Method,
+            Name = "Contiguous",
+            FullName = "DocumentApi.Contiguous",
+            Slug = "contiguous",
+            Signature = "API",
+            Summary = "read data",
+            Owner = type,
+        };
+        type.Members.AddRange([split, contiguous]);
+        var model = new ApiModel();
+        model.Types.Add(type);
+        var db = Path.Combine(Path.GetTempPath(), $"docs-{Guid.NewGuid():N}.db");
+        try
+        {
+            using var store = new CommentStore(db);
+            var server = new DocsServer(model, store, []);
+            var results = server.SearchDocumentation("\"read data\" API");
+
+            Assert.Contains("[api/contiguous]", results);
+            Assert.DoesNotContain("[api/split]", results);
+        }
+        finally { File.Delete(db); }
+    }
+
+    [Fact]
     public void Mcp_Read_Only_Rejects_Comment_Writes()
     {
         var model = TestModel.LoadOrSkip();

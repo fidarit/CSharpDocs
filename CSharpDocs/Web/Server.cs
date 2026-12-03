@@ -70,80 +70,192 @@ public sealed class DocsServer
         if (string.IsNullOrWhiteSpace(query))
             return "Please provide a search query.";
 
-        var terms = query.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        var alternatives = ParseSearchQuery(query);
         var results = new List<SearchHit>();
         foreach (var type in _model.Types)
         {
-            var typeScore = MatchScore(terms, (type.Name, 1000), (type.FullName, 900), (type.Summary, 250), (type.Remarks, 150));
-            if (typeScore > 0)
-                results.Add(new SearchHit(typeScore, $"Type: {type.FullName} [{type.Slug}]\n{Plain(type.Summary)}"));
+            var typeMatch = MatchScore(alternatives, (type.Name, 1000), (type.FullName, 900), (Plain(type.Summary), 250), (Plain(type.Remarks), 150));
+            if (typeMatch.Score > 0)
+                results.Add(new SearchHit(typeMatch.Score, typeMatch.Priority, $"Type: {type.FullName} [{type.Slug}]\n{Plain(type.Summary)}"));
 
             foreach (var member in type.Members)
             {
-                var memberScore = MatchScore(terms,
+                var memberMatch = MatchScore(alternatives,
                     (member.Name, 800),
                     (member.FullName, 700),
                     (member.Signature, 300),
-                    (member.Summary, 200),
-                    (member.Remarks, 120),
-                    (member.Returns, 100));
-                if (memberScore > 0)
-                    results.Add(new SearchHit(memberScore,
+                    (Plain(member.Summary), 200),
+                    (Plain(member.Remarks), 120),
+                    (Plain(member.Returns), 100));
+                if (memberMatch.Score > 0)
+                    results.Add(new SearchHit(memberMatch.Score, memberMatch.Priority,
                         $"{member.Kind}: {member.FullName} [{type.Slug}/{member.Slug}]\n{Plain(member.Summary)}\nSignature: {member.Signature}"));
             }
         }
 
         foreach (var comment in _store.All())
         {
-            var commentScore = MatchScore(terms, (comment.TargetTitle, 250), (comment.Body, 150), (comment.Author, 25));
-            if (commentScore > 0)
-                results.Add(new SearchHit(commentScore,
+            var commentMatch = MatchScore(alternatives, (comment.TargetTitle, 250), (comment.Body, 150), (comment.Author, 25));
+            if (commentMatch.Score > 0)
+                results.Add(new SearchHit(commentMatch.Score, commentMatch.Priority,
                     $"Comment: {comment.TargetTitle} [{comment.Target}]\n{comment.Author}: {Limit(comment.Body, 400)}"));
         }
 
         return results.Count == 0
             ? "No results found."
             : string.Join("\n\n", results
-                .OrderByDescending(result => result.Score)
+                .OrderByDescending(result => result.Priority)
+                .ThenByDescending(result => result.Score)
                 .ThenBy(result => result.Text, StringComparer.Ordinal)
                 .Take(SearchResultLimit)
                 .Select(result => result.Text));
     }
 
-    private static int MatchScore(string[] terms, params (string Text, int Weight)[] fields)
+    private static SearchTerm[][] ParseSearchQuery(string query)
+    {
+        var alternatives = new List<List<SearchTerm>> { new() };
+        var token = new StringBuilder();
+        var quoted = false;
+
+        void AddToken()
+        {
+            if (token.Length == 0)
+                return;
+            var value = token.ToString();
+            token.Clear();
+            alternatives[^1].Add(new SearchTerm(value, quoted));
+        }
+
+        foreach (var character in query)
+        {
+            if (character == '"')
+            {
+                AddToken();
+                quoted = !quoted;
+            }
+            else if (!quoted && character == '|')
+            {
+                AddToken();
+                alternatives.Add(new List<SearchTerm>());
+            }
+            else if (!quoted && char.IsWhiteSpace(character))
+            {
+                AddToken();
+            }
+            else
+                token.Append(character);
+        }
+        AddToken();
+        return alternatives.Where(group => group.Count > 0).Select(group => group.ToArray()).ToArray();
+    }
+
+    private static SearchMatch MatchScore(SearchTerm[][] alternatives, params (string Text, int Weight)[] fields)
+    {
+        var bestExactScore = 0;
+        var bestPartialScore = 0;
+        var bestPhraseScore = 0;
+        foreach (var terms in alternatives)
+        {
+            var groupMatch = MatchGroup(terms, fields);
+            if (groupMatch.Score == 0)
+                continue;
+
+            if (groupMatch.IsExact)
+                bestExactScore = Math.Max(bestExactScore, groupMatch.Score);
+            else
+                bestPartialScore = Math.Max(bestPartialScore, groupMatch.Score);
+
+            if (IsPhraseMatch(terms, fields))
+                bestPhraseScore = Math.Max(bestPhraseScore, groupMatch.Score);
+        }
+
+        if (bestPhraseScore > 0)
+            return new SearchMatch(bestPhraseScore, 2);
+        return bestExactScore > 0
+            ? new SearchMatch(bestExactScore, 1)
+            : new SearchMatch(bestPartialScore, 0);
+    }
+
+    private static GroupMatch MatchGroup(SearchTerm[] terms, (string Text, int Weight)[] fields)
     {
         var score = 0;
+        var exact = true;
+        foreach (var term in terms)
+        {
+            var termMatch = MatchTerm(term, fields);
+            if (termMatch.Score == 0)
+                return new GroupMatch(0, false);
+
+            score += termMatch.Score;
+            exact &= termMatch.IsExact;
+        }
+
+        return new GroupMatch(score, exact);
+    }
+
+    private static TermMatch MatchTerm(SearchTerm term, (string Text, int Weight)[] fields)
+    {
+        var bestScore = 0;
+        var exact = false;
         foreach (var (text, weight) in fields)
         {
             if (text.Length == 0)
                 continue;
 
-            var fieldScore = weight;
-            foreach (var term in terms)
-            {
-                var comparison = StringComparison.OrdinalIgnoreCase;
-                var match = string.Equals(text, term, comparison) ? 300
-                    : text.StartsWith(term, comparison) ? 200
-                    : text.Contains(term, comparison) ? 100
-                    : 0;
-                if (match == 0)
-                {
-                    fieldScore = 0;
-                    break;
-                }
-                fieldScore += match;
-            }
-
-            score = Math.Max(score, fieldScore);
+            var match = GetTermMatchScore(text, term);
+            bestScore = Math.Max(bestScore, match == 0 ? 0 : weight + match);
+            exact |= match == 300 || !term.IsPhrase && ContainsWholeTerm(text, term.Value);
         }
 
-        return score;
+        return new TermMatch(bestScore, exact);
+    }
+
+    private static int GetTermMatchScore(string text, SearchTerm term)
+    {
+        var comparison = StringComparison.OrdinalIgnoreCase;
+        if (term.IsPhrase)
+            return text.Contains(term.Value, comparison) ? 300 : 0;
+        if (string.Equals(text, term.Value, comparison))
+            return 300;
+        if (text.StartsWith(term.Value, comparison))
+            return 200;
+        return text.Contains(term.Value, comparison) ? 100 : 0;
+    }
+
+    private static bool IsPhraseMatch(SearchTerm[] terms, (string Text, int Weight)[] fields)
+    {
+        if (terms.Any(term => term.IsPhrase))
+            return true;
+        if (terms.Length < 2)
+            return false;
+
+        var phrase = string.Join(' ', terms.Select(term => term.Value));
+        return fields.Any(field => field.Text.Contains(phrase, StringComparison.OrdinalIgnoreCase));
+    }
+
+    private static bool ContainsWholeTerm(string text, string term)
+    {
+        var start = 0;
+        while ((start = text.IndexOf(term, start, StringComparison.OrdinalIgnoreCase)) >= 0)
+        {
+            var end = start + term.Length;
+            var startsAtBoundary = start == 0 || !char.IsLetterOrDigit(text[start - 1]);
+            var endsAtBoundary = end == text.Length || !char.IsLetterOrDigit(text[end]);
+            if (startsAtBoundary && endsAtBoundary)
+                return true;
+            start++;
+        }
+        return false;
     }
 
     private static string Limit(string value, int maxLength) =>
         value.Length <= maxLength ? value : value[..maxLength] + "…";
 
-    private sealed record SearchHit(int Score, string Text);
+    private sealed record SearchHit(int Score, int Priority, string Text);
+    private sealed record SearchMatch(int Score, int Priority);
+    private sealed record SearchTerm(string Value, bool IsPhrase);
+    private sealed record GroupMatch(int Score, bool IsExact);
+    private sealed record TermMatch(int Score, bool IsExact);
 
     public string GetDocumentation(string slug)
     {

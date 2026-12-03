@@ -30,6 +30,7 @@ public static class ApiJson
         Key = node.Key,
         Full = node.Full.Length > 0 && node.Full != node.Name ? node.Full : null,
         Search = node.Search.Length > 0 ? node.Search : null,
+        SearchFields = node.SearchFields.Count > 0 ? node.SearchFields : null,
         Slug = node.Slug.Length > 0 ? node.Slug : null,
         Ext = node.Ext > 0 ? node.Ext : null,
         Children = node.Children.Count > 0 ? node.Children.Select(ToJsonNode).ToList() : null,
@@ -50,6 +51,7 @@ internal sealed class ApiTreeNodeJson
     public string Key { get; init; } = "";
     public string? Full { get; init; }
     public string? Search { get; init; }
+    public List<string>? SearchFields { get; init; }
     public string? Slug { get; init; }
     public int? Ext { get; init; }
     public List<ApiTreeNodeJson>? Children { get; init; }

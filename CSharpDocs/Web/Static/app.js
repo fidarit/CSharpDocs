@@ -187,6 +187,7 @@
       full: (data.full || data.name).toLowerCase(),
       // описание/примечания/сигнатура — для поиска по смыслу, не только по имени
       search: (data.search || "").toLowerCase(),
+      searchFields: (data.searchFields || [data.search || ""]).map(function (field) { return field.toLowerCase(); }),
       index: entries.length,   // исходный порядок (для сброса)
       rank: 0,                 // 2 — совпало имя, 1 — только описание, 0 — нет
       comments: 0,             // собственные комментарии
@@ -343,19 +344,80 @@
 
   // Ранг совпадения: 2 — совпало имя, 1 — только текст описания, 0 — нет.
   function makeMatcher(q) {
-    if (q.indexOf("*") < 0 && q.indexOf("?") < 0) {
-      var lower = q.toLowerCase();
-      return function (e) {
+    var alternatives = [];
+    var terms = [];
+    var tokens = q.match(/"[^"]*"|\||[^\s|]+/g) || [];
+    tokens.forEach(function (raw) {
+      var phrase = raw.charAt(0) === '"' && raw.charAt(raw.length - 1) === '"';
+      var value = phrase ? raw.slice(1, -1) : raw;
+      if (value === "|") {
+        if (terms.length) alternatives.push(terms);
+        terms = [];
+      } else if (value) {
+        terms.push({ value: value, phrase: phrase });
+      }
+    });
+    if (terms.length) alternatives.push(terms);
+
+    function matchesTerm(e, term) {
+      var lower = term.value.toLowerCase();
+      if (term.phrase) {
+        if (e.short.indexOf(lower) >= 0 || e.full.indexOf(lower) >= 0) return 2;
+        return e.searchFields.some(function (field) { return field.indexOf(lower) >= 0; }) ? 1 : 0;
+      }
+      if (term.value.indexOf("*") < 0 && term.value.indexOf("?") < 0) {
         if (e.short.indexOf(lower) >= 0 || e.full.indexOf(lower) >= 0) return 2;
         return e.search.indexOf(lower) >= 0 ? 1 : 0;
-      };
+      }
+      var pattern = lower.replace(/[.+^${}()|[\]\\]/g, "\\$&").replace(/\*/g, ".*").replace(/\?/g, ".");
+      var re = new RegExp(pattern);
+      if (re.test(e.short) || re.test(e.full)) return 2;
+      return re.test(e.search) ? 1 : 0;
     }
-    var pattern = q.toLowerCase()
-      .replace(/[.+^${}()|[\]\\]/g, "\\$&")
-      .replace(/\*/g, ".*")
-      .replace(/\?/g, ".");
-    var re = new RegExp("^" + pattern + "$");
-    return function (e) { return re.test(e.short) || re.test(e.full) ? 2 : 0; };
+
+    function containsWholeTerm(text, term) {
+      function isWordCharacter(character) {
+        return /[0-9_]/.test(character) || character.toLowerCase() !== character.toUpperCase();
+      }
+      var index = text.indexOf(term);
+      while (index >= 0) {
+        var before = index > 0 ? text.charAt(index - 1) : "";
+        var afterIndex = index + term.length;
+        var after = afterIndex < text.length ? text.charAt(afterIndex) : "";
+        if (!isWordCharacter(before) && !isWordCharacter(after)) return true;
+        index = text.indexOf(term, index + 1);
+      }
+      return false;
+    }
+
+    return function (e) {
+      var bestExact = 0;
+      var bestPartial = 0;
+      alternatives.forEach(function (group) {
+        var rank = 2;
+        var exact = true;
+        var phrase = group.map(function (term) { return term.value; }).join(" ").toLowerCase();
+        for (var i = 0; i < group.length; i++) {
+          var term = group[i];
+          var match = matchesTerm(e, term);
+          if (!match) { rank = 0; break; }
+          rank = Math.min(rank, match);
+          var value = term.value.toLowerCase();
+          var exactName = containsWholeTerm(e.short, value) || containsWholeTerm(e.full, value);
+          var exactField = e.searchFields.some(function (field) { return containsWholeTerm(field, value); });
+          exact = exact && (exactName || exactField);
+        }
+        if (rank) {
+          var phraseExact = group.some(function (term) { return term.phrase; }) || group.length > 1 &&
+            (e.short.indexOf(phrase) >= 0 || e.full.indexOf(phrase) >= 0 ||
+              e.searchFields.some(function (field) { return field.indexOf(phrase) >= 0; }));
+          if (phraseExact) bestExact = Math.max(bestExact, rank + 4);
+          else if (exact) bestExact = Math.max(bestExact, rank + 2);
+          else bestPartial = Math.max(bestPartial, rank);
+        }
+      });
+      return bestExact ? bestExact + 2 : bestPartial;
+    };
   }
 
   // Считает ранги и возвращает множество видимых узлов (совпадения + предки).
@@ -365,8 +427,11 @@
       var e = entries[i];
       e.rank = rankOf(e);
       if (e.rank === 0) continue;
-      for (var key = e.node.dataset.key; key; key = byKey[key] ? byKey[key].parentKey : null)
+      for (var key = e.node.dataset.key; key; key = byKey[key] ? byKey[key].parentKey : null) {
         keep.add(key);
+        var ancestor = byKey[key];
+        if (ancestor && ancestor !== e) ancestor.rank = Math.max(ancestor.rank, e.rank);
+      }
     }
     return keep;
   }

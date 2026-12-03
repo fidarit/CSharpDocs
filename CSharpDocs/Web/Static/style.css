@@ -44,6 +44,7 @@ a:hover { text-decoration: underline; }
 .brand-meta .meta-tfm { border: 1px solid var(--border); border-radius: 4px; padding: 0 5px; font-size: 11px; }
 .searchbox { position: relative; margin: 0 4px 10px; }
 .searchbox input { padding-right: 30px; }
+.searchbox input::-webkit-search-cancel-button { -webkit-appearance: none; appearance: none; }
 .search-clear { position: absolute; right: 6px; top: 50%; transform: translateY(-50%); border: none; background: none; color: var(--muted); font-size: 18px; line-height: 1; cursor: pointer; padding: 2px 6px; }
 .search-clear:hover { color: var(--fg); }
 .searchbox input { width: 100%; padding: 9px 12px; border-radius: 8px; border: 1px solid var(--border); background: var(--panel2); color: var(--fg); outline: none; font-size: 14px; }

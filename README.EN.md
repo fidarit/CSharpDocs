@@ -7,7 +7,7 @@ XML documentation (`<Assembly>.xml`) together with the corresponding assembly
 ## Features
 
 - API tree (namespaces → types → members) with a page for each item.
-- Sidebar search by name and description, including `*` and `?` wildcards, while preserving the hierarchy.
+- Sidebar search by name and description: spaces require all terms, `|` separates alternatives, and quotes mark a phrase; hierarchy is preserved.
 - Markdown comments (no authentication required) and an `/all` summary page.
 
 ## Data sources

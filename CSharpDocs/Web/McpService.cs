@@ -15,7 +15,7 @@ public sealed class McpService(DocsServer docsServer, bool enabled, bool readOnl
             McpServerTool.Create((string query) => docsServer.SearchDocumentation(query), new()
             {
                 Name = "search_documentation",
-                Description = "Searches API names, signatures, descriptions, and user comments. Returns up to 10 best matches with slugs for get_documentation.",
+                Description = "Search API names, signatures, descriptions, and comments. Space-separated terms must all match; | separates alternatives. Double quotes search an exact phrase. Example: 'Stream Read | Reader' matches Stream and Read, or Reader. Returns up to 10 matches with slugs for get_documentation.",
             }),
             McpServerTool.Create((string slug) => docsServer.GetDocumentation(slug), new()
             {

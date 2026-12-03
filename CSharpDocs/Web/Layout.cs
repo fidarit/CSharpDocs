@@ -49,10 +49,10 @@ public static class Layout
                   </div>
                   <div class="brand-meta">{source}{tfm}</div>
                   <div class="searchbox">
-                    <input type="search" name="q" id="q" placeholder="Поиск: имя, * и ? ..." value="{Esc(query)}" autocomplete="off" autofocus>
+                    <input type="search" name="q" id="q" placeholder="Поиск по API…" title="Stream Read — оба слова; Stream | Reader — любое; &quot;read data&quot; — фраза." value="{Esc(query)}" autocomplete="off" autofocus aria-describedby="search-hint">
                     <button type="button" id="q-clear" class="search-clear" title="Очистить" hidden>&times;</button>
                   </div>
-                  <div class="search-hint" id="search-hint">Шаблоны: <code>*</code> — любая подстрока, <code>?</code> — один символ.</div>
+                  <div class="search-hint" id="search-hint">Пробел — все слова; <code>|</code> — любое слово; кавычки — точная фраза.</div>
                 </div>
                 <nav class="tree" id="tree"></nav>
               </aside>

@@ -18,6 +18,8 @@ public sealed class TreeNode
     /// <summary>Дополнительный текст для поиска: описание, примечания, сигнатура.</summary>
     public string Search { get; set; } = "";
 
+    public List<string> SearchFields { get; set; } = [];
+
     /// <summary>URL-слаг (пусто у пространства имён).</summary>
     public string Slug { get; set; } = "";
 
@@ -121,6 +123,7 @@ public static class ApiTree
             Slug = type.Slug,
             Ext = type.Extensions.Count,
             Rank = RankType,
+            SearchFields = Fields(type.Summary, type.Remarks),
             Search = Join(type.Summary, type.Remarks),
         };
         typeNodes[type.FullName] = node;
@@ -140,20 +143,28 @@ public static class ApiTree
         }
     }
 
-    private static TreeNode MemberNode(ApiMember member, ApiType owner) => new()
+    private static TreeNode MemberNode(ApiMember member, ApiType owner)
     {
-        Name = member.Name,
-        Full = owner.Name + "." + member.Name,
-        Kind = MemberKindLabel(member),
-        Key = "m:" + owner.Slug + "/" + member.Slug,
-        Slug = owner.Slug + "/" + member.Slug,
-        Rank = MemberRank(member.Kind),
-        Search = Join(member.Signature, member.Summary, member.Remarks, member.Returns),
-    };
+        var fields = Fields(member.Signature, member.Summary, member.Remarks, member.Returns);
+        return new TreeNode
+        {
+            Name = member.Name,
+            Full = owner.Name + "." + member.Name,
+            Kind = MemberKindLabel(member),
+            Key = "m:" + owner.Slug + "/" + member.Slug,
+            Slug = owner.Slug + "/" + member.Slug,
+            Rank = MemberRank(member.Kind),
+            Search = string.Join(' ', fields),
+            SearchFields = fields,
+        };
+    }
 
     /// <summary>Склеивает непустые тексты (без HTML) в одну строку для поиска.</summary>
     private static string Join(params string[] parts) =>
         string.Join(' ', parts.Where(p => p.Length > 0).Select(ModelBuilder.Plain));
+
+    private static List<string> Fields(params string[] parts) =>
+        parts.Where(p => p.Length > 0).Select(ModelBuilder.Plain).ToList();
 
     private static int MemberRank(MemberKind kind) => kind switch
     {
