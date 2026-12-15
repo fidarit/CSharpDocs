@@ -39,7 +39,8 @@ public readonly record struct ExtensionMethodKey(string DeclaringType, string Me
 public sealed record MetaMemberSignature(
     string ReturnType,
     IReadOnlyList<string> MethodTypeParameters,
-    IReadOnlyList<string> DeclaringTypeParameters);
+    IReadOnlyList<string> DeclaringTypeParameters,
+    IReadOnlyList<string> ParameterNames);
 
 /// <summary>
 /// Читает структуру типов (наследование, вид, доступность) и признак метода-расширения
@@ -102,10 +103,19 @@ public static class MetadataReaderUtil
                     .Select(handle => metadata.GetString(metadata.GetGenericParameter(handle).Name)).ToArray();
                 var declaringTypeParameters = type.GetGenericParameters()
                     .Select(handle => metadata.GetString(metadata.GetGenericParameter(handle).Name)).ToArray();
-                var memberName = rawMethodName.Split('`')[0]
+                var parameterNames = new string[signature.ParameterTypes.Length];
+                Array.Fill(parameterNames, "");
+                foreach (var parameterHandle in method.GetParameters())
+                {
+                    var parameter = metadata.GetParameter(parameterHandle);
+                    if (parameter.SequenceNumber > 0 && parameter.SequenceNumber <= parameterNames.Length)
+                        parameterNames[parameter.SequenceNumber - 1] = metadata.GetString(parameter.Name);
+                }
+
+                var memberName = (rawMethodName is ".ctor" or ".cctor" ? rawMethodName.Replace('.', '#') : rawMethodName).Split('`')[0]
                     + (methodTypeParameters.Length > 0 ? "``" + methodTypeParameters.Length : "");
                 result[$"{owner}.{memberName}({parameters})"] = new MetaMemberSignature(
-                    NormalizeType(signature.ReturnType), methodTypeParameters, declaringTypeParameters);
+                    NormalizeType(signature.ReturnType), methodTypeParameters, declaringTypeParameters, parameterNames);
             }
 
             foreach (var propertyHandle in type.GetProperties())
@@ -116,7 +126,7 @@ public static class MetadataReaderUtil
                 var parameters = string.Join(",", signature.ParameterTypes.Select(t => NormalizeType(t)));
                 result[$"{owner}.{propertyName}({parameters})"] = new MetaMemberSignature(
                     NormalizeType(signature.ReturnType), [], type.GetGenericParameters()
-                        .Select(handle => metadata.GetString(metadata.GetGenericParameter(handle).Name)).ToArray());
+                        .Select(handle => metadata.GetString(metadata.GetGenericParameter(handle).Name)).ToArray(), []);
             }
         }
         return result;

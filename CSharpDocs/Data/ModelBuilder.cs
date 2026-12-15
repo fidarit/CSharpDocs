@@ -227,7 +227,7 @@ public static class ModelBuilder
         var returnType = parsed.ReturnType;
         var memberName = memberKey.Split('(')[0];
         var lookupName = memberName;
-        if ((parsed.Kind is MemberKind.Method or MemberKind.Property) && !parsed.IsConstructor &&
+        if ((parsed.Kind is MemberKind.Method or MemberKind.Property) &&
             TryGetMemberSignature(owner, lookupName, MemberParameterTypes(memberKey), memberSignatures, out var memberSignature))
         {
             var methodTypeNames = memberSignature.MethodTypeParameters.ToList();
@@ -239,15 +239,20 @@ public static class ModelBuilder
                     methodTypeNames[i] = documented.Name;
             }
             parsed.TypeParams.AddRange(methodTypeNames);
-            returnType = FormatMemberType(memberSignature.ReturnType, methodTypeNames, typeNames);
+            if (!parsed.IsConstructor)
+                returnType = FormatMemberType(memberSignature.ReturnType, methodTypeNames, typeNames);
             signature = FormatMethodTypeParameters(signature, methodTypeNames);
             foreach (var parameter in parsed.Params)
                 parameter.Type = FormatMemberType(parameter.Type, methodTypeNames, typeNames);
+
+            for (var i = 0; i < parsed.Params.Count && i < memberSignature.ParameterNames.Count; i++)
+                parsed.Params[i].Name = memberSignature.ParameterNames[i];
         }
 
         for (var i = 0; body.Params.Count == parsed.Params.Count && i < parsed.Params.Count; i++)
         {
-            parsed.Params[i].Name = body.Params[i].Name;
+            if (parsed.Params[i].Name.Length == 0)
+                parsed.Params[i].Name = body.Params[i].Name;
         }
         if (returnType.Length > 0 && (parsed.Kind is MemberKind.Method or MemberKind.Property))
             signature = returnType + " " + signature;

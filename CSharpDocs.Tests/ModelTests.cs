@@ -11,6 +11,7 @@ public class ModelTests
             <doc><members>
               <member name="T:CSharpDocs.Tests.SignatureFixture"><summary /></member>
               <member name="T:CSharpDocs.Tests.SignatureWidget"><summary /></member>
+              <member name="M:CSharpDocs.Tests.SignatureFixture.#ctor(System.Int32)"><summary /></member>
               <member name="M:CSharpDocs.Tests.SignatureFixture.Transform(CSharpDocs.Tests.SignatureWidget,System.Int32)">
                 <summary /><param name="count">Count.</param>
               </member>
@@ -37,9 +38,11 @@ public class ModelTests
         var model = ModelBuilder.Build(xmlStream, dllStream, "test");
         var member = Assert.Single(model.ByShort[nameof(SignatureFixture)].Members, m => m.Name == "Transform");
 
-        Assert.Contains("SignatureWidget SignatureFixture.Transform(", member.Signature);
-        Assert.DoesNotContain("count", member.Signature);
+        Assert.Equal("SignatureWidget SignatureFixture.Transform(SignatureWidget input, int count)", member.Signature);
         Assert.Equal("transform", member.Slug);
+
+        var constructor = Assert.Single(model.ByShort[nameof(SignatureFixture)].Members, m => m.IsConstructor);
+        Assert.Equal("SignatureFixture(int size)", constructor.Signature);
 
         var runMethods = model.ByShort[nameof(SignatureFixture)].Members.Where(m => m.Name == "Run").ToArray();
         Assert.Equal(["run-g1-int", "run-g1-string", "run-int", "run-string"],
@@ -137,6 +140,7 @@ public class ModelTests
 
 public sealed class SignatureFixture
 {
+    public SignatureFixture(int size) { }
     public SignatureWidget Transform(SignatureWidget input, int count) => input;
     public void Run(int value) { }
     public void Run(string value) { }
