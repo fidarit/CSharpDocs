@@ -1,5 +1,8 @@
 # CSharpDocs
 
+[![CI](https://github.com/fidarit/CSharpDocs/actions/workflows/publish-image.yml/badge.svg)](https://github.com/fidarit/CSharpDocs/actions/workflows/publish-image.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+
 Browse .NET API documentation from an assembly or a NuGet package. CSharpDocs
 combines compiler-generated XML documentation with assembly metadata and serves
 it as a searchable website.
@@ -16,11 +19,24 @@ it as a searchable website.
 - Run against an XML and DLL pair, a `.nupkg` file, or a package in the local
   NuGet cache.
 
+## How it works
+
+CSharpDocs reads descriptions from the compiler-generated XML file and API
+structure from the matching DLL's metadata. It builds an in-memory model and
+serves a page for each documented element. Comments are stored separately in a
+local SQLite database; the source assembly is read as metadata.
+
+## Requirements
+
+- The .NET 11 SDK to build and run from source, or Docker to build and run the
+  container image.
+- A .NET assembly and its matching XML documentation, or a NuGet package
+  containing both under `lib/<tfm>/`.
+
 ## Quick start
 
-You need the .NET 11 SDK and a library's XML documentation file and matching
-DLL. To generate the XML file when building your own library, add this property
-to its project file and rebuild it:
+To generate an XML documentation file when building your own library, add this
+property to its project file and rebuild it:
 
 ```xml
 <PropertyGroup>
@@ -92,6 +108,25 @@ To use a package instead, mount its directory and replace the arguments with
 arguments to the image, include `-db /data/comments.db` to keep comments in
 the volume.
 
+### Published images and updates
+
+The CI workflow publishes `ghcr.io/fidarit/csharpdocs` for `linux/amd64`.
+The default branch uses the `edge` tag. Release tags use the form `v1.2.3`;
+stable releases can also update `latest` and the major-version alias, such as
+`v1`. Prereleases use their exact tag, for example `v1.2.3-rc.1`. Check
+[Releases](https://github.com/fidarit/CSharpDocs/releases) for available
+versions before choosing a tag. Pin an exact release tag for repeatable deployments.
+
+For example, after a stable release is available, replace `v1.2.3` below with
+an available release tag:
+
+```bash
+docker pull ghcr.io/fidarit/csharpdocs:v1.2.3
+docker run --rm -p 8080:8080 \
+  -v "$PWD:/src:ro" -v csharpdocs-data:/data \
+  ghcr.io/fidarit/csharpdocs:v1.2.3 -xml /src/MyLibrary.xml -db /data/comments.db
+```
+
 ## Security and data
 
 Comments can be added without authentication and are stored with author names
@@ -103,9 +138,35 @@ MCP also has no built-in authentication. Expose the service only behind a TLS
 reverse proxy with access control. Read-only MCP prevents writes through MCP;
 it does not disable comments through the web interface.
 
+## Limitations
+
+- An XML documentation file and a corresponding assembly are required. The
+  NuGet package reader looks under `lib/`; packages without both files there
+  cannot be used directly.
+- The package reader currently chooses XML and DLL entries independently.
+  Packages with multiple assemblies or target frameworks may select a pair
+  that does not match; use `-xml` and `-dll` to select the files explicitly.
+- The Docker image currently targets Linux x64. The user interface and some
+  diagnostic messages contain Russian text.
+- Adding comments does not require authentication. Editing and deletion use a
+  shared admin key when configured. Protect public deployments with access
+  controls and plan for comment storage.
+
+## Troubleshooting
+
+- **A DLL cannot be found:** put it next to the XML file with the same base
+  name, or provide its path with `-dll`.
+- **A package is not found:** provide a `.nupkg` with `-nupkg`, or verify that
+  the package exists in the local NuGet cache. For containers, mount the files
+  into the container and use the container paths.
+- **Comments disappear after restarting a container:** mount a persistent
+  volume and point `-db` to a file inside it, as in the Docker example.
+- **MCP is unavailable:** enable it with `-mcp` or `MCP_ENABLED=true` and
+  connect to `/mcp` using Streamable HTTP.
+
 ## Build and test
 
-The project targets .NET 11. To publish a Linux x64 Native AOT executable:
+To publish a Linux x64 Native AOT executable:
 
 ```bash
 dotnet publish CSharpDocs -c Release -r linux-x64

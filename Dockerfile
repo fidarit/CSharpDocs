@@ -1,15 +1,10 @@
 # syntax=docker/dockerfile:1
 
-# --- Тесты ---
-FROM mcr.microsoft.com/dotnet/sdk:11.0-alpine-aot AS test
+# --- Сборка: Native AOT ---
+FROM mcr.microsoft.com/dotnet/sdk:11.0-alpine-aot AS build
 
 WORKDIR /src
 COPY . .
-RUN dotnet test CSharpDocs.sln --configuration Release
-
-# --- Сборка: Native AOT ---
-FROM test AS build
-
 RUN dotnet restore CSharpDocs/CSharpDocs.csproj -r linux-musl-x64
 RUN dotnet publish CSharpDocs/CSharpDocs.csproj \
         -c Release -r linux-musl-x64 --no-restore \

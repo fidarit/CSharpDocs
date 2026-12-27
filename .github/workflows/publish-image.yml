@@ -1,45 +1,178 @@
-name: Publish Docker image
+name: CI and release
 
 on:
   push:
-    branches:
-      - main
-      - master
-    tags:
-      - 'v*'
+    branches: [main, master]
+    tags: ['v*']
+  pull_request:
 
-env:
-  IMAGE_NAME: ghcr.io/${{ github.repository }}
+permissions:
+  contents: read
+
+# Serialize releases and reruns so stable aliases cannot be updated out of order.
+concurrency:
+  group: csharpdocs-${{ github.ref_type == 'tag' && 'releases' || github.ref }}
+  queue: max
 
 jobs:
-  publish:
+  test:
+    if: github.event.deleted != true
     runs-on: ubuntu-latest
+    outputs:
+      released: ${{ steps.existing.outputs.released }}
+    steps:
+      - name: Validate release tag
+        if: github.event_name == 'push' && github.ref_type == 'tag'
+        shell: bash
+        run: |
+          number='(0|[1-9][0-9]*)'
+          identifier='(0|[1-9][0-9]*|[0-9A-Za-z-]*[A-Za-z-][0-9A-Za-z-]*)'
+          pattern="^v${number}\\.${number}\\.${number}(-${identifier}(\\.${identifier})*)?$"
+          if [[ ${#GITHUB_REF_NAME} -gt 128 || ! $GITHUB_REF_NAME =~ $pattern ]]; then
+            echo "Invalid or Docker-incompatible release tag: $GITHUB_REF_NAME" >&2
+            exit 1
+          fi
+      - name: Check out source
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Set up .NET
+        uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: 11.0.x
+      - name: Restore dependencies
+        run: dotnet restore CSharpDocs.sln
+      - name: Build
+        run: dotnet build CSharpDocs.sln --configuration Release --no-restore
+      - name: Test
+        run: dotnet test CSharpDocs.sln --configuration Release --no-build
+      - name: Check for an existing release
+        id: existing
+        if: github.event_name == 'push' && github.ref_type == 'tag'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          releases=$(gh api --paginate "repos/$GITHUB_REPOSITORY/releases" \
+            --jq '.[] | select(.draft == false) | .tag_name')
+          if grep -Fxq "$GITHUB_REF_NAME" <<< "$releases"; then
+            echo "released=true" >> "$GITHUB_OUTPUT"
+          fi
+
+  docker-check:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v4
+      - name: Build container
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          platforms: linux/amd64
+          push: false
+          cache-from: type=gha
+
+  publish:
+    if: >-
+      github.event_name == 'push' &&
+      github.repository == 'fidarit/CSharpDocs' &&
+      needs.test.outputs.released != 'true' &&
+      (github.ref == format('refs/heads/{0}', github.event.repository.default_branch) || github.ref_type == 'tag')
+    needs: test
+    runs-on: ubuntu-latest
+    outputs:
+      latest: ${{ steps.version.outputs.latest || 'false' }}
     permissions:
       contents: read
       packages: write
     steps:
-      - uses: actions/checkout@v7
-
-      - uses: docker/login-action@v4
+      - name: Check out source
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Select stable aliases
+        id: version
+        if: github.ref_type == 'tag' && !contains(github.ref_name, '-')
+        shell: bash
+        run: |
+          current=$GITHUB_REF_NAME
+          major=${current%%.*}
+          stable_tag='v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)'
+          newest=$(git tag --list 'v*' --sort=-version:refname | grep -Ex "$stable_tag" | head -n 1 || true)
+          newest_major=$(git tag --list "$major.*" --sort=-version:refname | grep -Ex "$stable_tag" | head -n 1 || true)
+          latest=false
+          aliases=()
+          if [[ $current == "$newest" ]]; then
+            latest=true
+            aliases+=("type=raw,value=latest")
+          fi
+          if [[ $current == "$newest_major" ]]; then
+            aliases+=("type=raw,value=$major")
+          fi
+          {
+            echo 'tags<<EOF'
+            printf '%s\n' "${aliases[@]}"
+            echo 'EOF'
+            echo "latest=$latest"
+          } >> "$GITHUB_OUTPUT"
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v4
+      - name: Log in to GitHub Container Registry
+        uses: docker/login-action@v4
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
-          
-
-      - uses: docker/metadata-action@v5
+      - name: Extract image metadata
         id: meta
+        uses: docker/metadata-action@v6
         with:
-          images: ${{ env.IMAGE_NAME }}
+          images: ghcr.io/${{ github.repository }}
+          flavor: |
+            latest=false
           tags: |
             type=ref,event=tag
-            type=raw,value=latest,enable={{is_default_branch}}
-
-      - uses: docker/build-push-action@v7
+            ${{ steps.version.outputs.tags }}
+            type=raw,value=edge,enable=${{ github.ref == format('refs/heads/{0}', github.event.repository.default_branch) }}
+      - name: Build and publish
+        uses: docker/build-push-action@v7
         with:
           context: .
-          push: ${{ github.event_name != 'pull_request' }}
+          platforms: linux/amd64
+          push: true
+          pull: true
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
+
+  release:
+    if: github.event_name == 'push' && github.ref_type == 'tag'
+    needs: publish
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Create GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          LATEST: ${{ needs.publish.outputs.latest }}
+        shell: bash
+        run: |
+          if gh release view "$GITHUB_REF_NAME" --repo "$GH_REPO" >/dev/null 2>&1; then
+            echo "Release $GITHUB_REF_NAME already exists"
+            exit 0
+          fi
+          flags=(--verify-tag --generate-notes)
+          if [[ $GITHUB_REF_NAME == *-* ]]; then
+            flags+=(--prerelease)
+          else
+            flags+=(--latest="$LATEST")
+          fi
+          gh release create "$GITHUB_REF_NAME" "${flags[@]}"
