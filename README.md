@@ -1,4 +1,4 @@
-# CSharpDocs
+﻿# CSharpDocs
 
 [![CI](https://github.com/fidarit/CSharpDocs/actions/workflows/publish-image.yml/badge.svg)](https://github.com/fidarit/CSharpDocs/actions/workflows/publish-image.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
@@ -35,6 +35,20 @@ local SQLite database; the source assembly is read as metadata.
 
 ## Quick start
 
+Try CSharpDocs with Newtonsoft.Json 13.0.4, a popular MIT-licensed library.
+From the repository root, download the package and start the server (the
+following commands require `curl`):
+
+```bash
+curl -fL https://api.nuget.org/v3-flatcontainer/newtonsoft.json/13.0.4/newtonsoft.json.13.0.4.nupkg -o Newtonsoft.Json.13.0.4.nupkg
+dotnet run --project CSharpDocs -- -nupkg ../Newtonsoft.Json.13.0.4.nupkg
+```
+
+Open <http://localhost:8080> and browse the API. Press Ctrl+C to stop the server.
+Newtonsoft.Json is licensed under the [MIT License](https://github.com/JamesNK/Newtonsoft.Json/blob/master/LICENSE.md).
+
+### Use your own library
+
 To generate an XML documentation file when building your own library, add this
 property to its project file and rebuild it:
 
@@ -53,7 +67,6 @@ dotnet run --project CSharpDocs -- -xml path/to/MyLibrary.xml
 CSharpDocs looks for `MyLibrary.dll` alongside the XML file. Use
 `-dll path/to/MyLibrary.dll` if it is elsewhere. Open
 <http://localhost:8080> to browse the API. Press Ctrl+C to stop the server.
-Comments are stored in `comments.db` in the current directory by default.
 
 Alternatively, provide a NuGet package file or search your local NuGet cache:
 

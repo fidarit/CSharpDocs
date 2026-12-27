@@ -177,11 +177,11 @@ public static class ApiTree
 
     private static string MemberKindLabel(ApiMember member) => member.Kind switch
     {
-        MemberKind.Method => "метод",
-        MemberKind.Property => "свойство",
-        MemberKind.Field => "поле",
-        MemberKind.Event => "событие",
-        _ => "член",
+        MemberKind.Method => "method",
+        MemberKind.Property => "property",
+        MemberKind.Field => "field",
+        MemberKind.Event => "event",
+        _ => "member",
     };
 
     /// <summary>Сворачивает пространство имён, у которого единственный ребёнок — тоже пространство имён.</summary>

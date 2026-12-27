@@ -32,7 +32,7 @@ public class FixTests
 
         // пространства имён (kind=namespace), типы и члены присутствуют
         Assert.Contains("\"kind\":\"namespace\"", json);
-        Assert.Contains("\"kind\":\"класс\"", json);
-        Assert.Contains("\"kind\":\"метод\"", json);
+        Assert.Contains("\"kind\":\"class\"", json);
+        Assert.Contains("\"kind\":\"method\"", json);
     }
 }

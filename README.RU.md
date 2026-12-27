@@ -1,4 +1,4 @@
-# CSharpDocs
+﻿# CSharpDocs
 
 [![CI](https://github.com/fidarit/CSharpDocs/actions/workflows/publish-image.yml/badge.svg)](https://github.com/fidarit/CSharpDocs/actions/workflows/publish-image.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
@@ -34,6 +34,21 @@ API — из метаданных соответствующей DLL. Прогр
 
 ## Быстрый старт
 
+Попробуйте CSharpDocs с Newtonsoft.Json 13.0.4 — популярной библиотекой под
+лицензией MIT. Из корневого каталога репозитория скачайте пакет и запустите
+сервер (для команд нужен `curl`):
+
+```bash
+curl -fL https://api.nuget.org/v3-flatcontainer/newtonsoft.json/13.0.4/newtonsoft.json.13.0.4.nupkg -o Newtonsoft.Json.13.0.4.nupkg
+dotnet run --project CSharpDocs -- -nupkg ../Newtonsoft.Json.13.0.4.nupkg
+```
+
+Откройте <http://localhost:8080>, чтобы просмотреть API. Чтобы остановить сервер,
+нажмите Ctrl+C.
+Newtonsoft.Json распространяется под [лицензией MIT](https://github.com/JamesNK/Newtonsoft.Json/blob/master/LICENSE.md).
+
+### Использование своей библиотеки
+
 Чтобы создать XML-файл документации при сборке собственной библиотеки, добавьте
 это свойство в файл её проекта и пересоберите библиотеку:
 
@@ -52,7 +67,7 @@ dotnet run --project CSharpDocs -- -xml path/to/MyLibrary.xml
 CSharpDocs ищет `MyLibrary.dll` рядом с XML-файлом. Если DLL находится в другом
 месте, укажите её через `-dll path/to/MyLibrary.dll`. Откройте
 <http://localhost:8080>, чтобы просмотреть API. Чтобы остановить сервер, нажмите
-Ctrl+C. По умолчанию комментарии хранятся в `comments.db` в текущем каталоге.
+Ctrl+C.
 
 Также можно передать файл NuGet-пакета или найти пакет в локальном кэше NuGet:
 

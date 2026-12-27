@@ -242,10 +242,10 @@ public static class Pages
 
     private static string KindLabel(ApiMember member) => member.Kind switch
     {
-        MemberKind.Method => member.IsExtension ? "extension" : "метод",
-        MemberKind.Property => "свойство",
-        MemberKind.Field => "поле",
-        MemberKind.Event => "событие",
-        _ => "член",
+        MemberKind.Method => member.IsExtension ? "extension" : "method",
+        MemberKind.Property => "property",
+        MemberKind.Field => "field",
+        MemberKind.Event => "event",
+        _ => "member",
     };
 }

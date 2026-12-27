@@ -44,7 +44,13 @@ jobs:
         run: dotnet restore CSharpDocs.sln
       - name: Build
         run: dotnet build CSharpDocs.sln --configuration Release --no-restore
+      - name: Download test documentation
+        run: |
+          curl --fail --location --retry 3 https://api.nuget.org/v3-flatcontainer/newtonsoft.json/13.0.4/newtonsoft.json.13.0.4.nupkg --output "$RUNNER_TEMP/newtonsoft.json.nupkg"
+          unzip -q "$RUNNER_TEMP/newtonsoft.json.nupkg" 'lib/net6.0/Newtonsoft.Json.*' -d "$RUNNER_TEMP/newtonsoft"
       - name: Test
+        env:
+          CSHARPDOCS_XML: ${{ runner.temp }}/newtonsoft/lib/net6.0/Newtonsoft.Json.xml
         run: dotnet test CSharpDocs.sln --configuration Release --no-build
       - name: Check for an existing release
         id: existing
