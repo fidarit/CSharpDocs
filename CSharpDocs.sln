@@ -1,11 +1,21 @@
 ﻿
 Microsoft Visual Studio Solution File, Format Version 12.00
-# Visual Studio Version 17
-VisualStudioVersion = 17.0.31903.59
+# Visual Studio Version 18
+VisualStudioVersion = 18.13.12514.329 stable
 MinimumVisualStudioVersion = 10.0.40219.1
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "CSharpDocs", "CSharpDocs\CSharpDocs.csproj", "{9D5BE496-1EEC-4554-BD3E-65BA74F7A7AF}"
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "CSharpDocs.Tests", "CSharpDocs.Tests\CSharpDocs.Tests.csproj", "{D3B9D70A-0927-4568-A2DF-6B2F18326EC3}"
+EndProject
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "Files", "Files", "{F369FA12-60AA-47B2-BB9B-3667302EC535}"
+	ProjectSection(SolutionItems) = preProject
+		Dockerfile = Dockerfile
+		global.json = global.json
+		LICENSE = LICENSE
+		.github\workflows\publish-image.yml = .github\workflows\publish-image.yml
+		README.md = README.md
+		README.RU.md = README.RU.md
+	EndProjectSection
 EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution

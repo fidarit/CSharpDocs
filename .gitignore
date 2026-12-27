@@ -1,4 +1,4 @@
-# Сборка
+﻿# Сборка
 [Bb]in/
 [Oo]bj/
 [Aa]rtifacts/
@@ -34,3 +34,4 @@ secrets.*
 # Прочее
 *.log
 .DS_Store
+/**/Properties/launchSettings.json
