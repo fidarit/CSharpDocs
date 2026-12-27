@@ -9,6 +9,12 @@ it as a searchable website.
 
 [Русский](README.RU.md) · [Quick start](#quick-start) · [Options](#options) · [Security](#security-and-data)
 
+## Screenshots
+
+![CSharpDocs home page](docs/screenshots/home.png)
+
+![Newtonsoft.Json JsonConvert API type page](docs/screenshots/api-type.png)
+
 ## Features
 
 - Browse namespaces, types, and members in an API tree, with a page for each item.
