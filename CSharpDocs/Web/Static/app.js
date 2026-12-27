@@ -673,6 +673,8 @@
   initTheme();
 
   function loadCommentCounts() {
+    if (document.body.dataset.commentsEnabled !== "true")
+      return;
     fetch("/api/comments")
       .then(function (r) { return r.json(); })
       .then(applyCommentBadges)

@@ -8,7 +8,7 @@ namespace CSharpDocs.Web;
 /// <summary>Рендеринг HTML-страниц документации.</summary>
 public static class Pages
 {
-    public static string HomePage(ApiModel model)
+    public static string HomePage(ApiModel model, bool commentsEnabled = true)
     {
         var meta = model.Meta;
         var packageRows = meta.HasPackage
@@ -34,7 +34,7 @@ public static class Pages
               <dt>Размер DLL</dt><dd>{FormatSize(meta.DllSize)}</dd>
             </div>
             {(meta.HasPackage ? $"<h2>Пакет</h2><div class=\"dl\">{packageRows}</div>" : "")}
-            <p class="muted">{Link("/all", "Все комментарии")}</p>
+            {(commentsEnabled ? $"<p class=\"muted\">{Link("/all", "Все комментарии")}</p>" : "")}
             """;
     }
 
@@ -45,7 +45,7 @@ public static class Pages
         _ => $"{bytes} Б",
     };
 
-    public static string TypePage(ApiType type, string author, IReadOnlyList<Comment> comments, bool canManage = false)
+    public static string TypePage(ApiType type, string author, IReadOnlyList<Comment>? comments, bool canManage = false)
     {
         var kindBadge = $"""<span class="kindbadge">{Esc(type.KindLabel)}</span>""";
         var inheritance = type.Parent is null
@@ -54,7 +54,7 @@ public static class Pages
         var summary = Wrap("summary", type.Summary);
         var remarks = WrapSection("Примечания", type.Remarks);
         var children = ChildrenSection(type);
-        var commentsHtml = Comments(type.Slug, author, comments, canManage);
+        var commentsHtml = comments is null ? "" : Comments(type.Slug, author, comments, canManage);
 
         return $"""
             {Breadcrumbs(type)}
@@ -74,14 +74,14 @@ public static class Pages
             """;
     }
 
-    public static string MemberPage(ApiType owner, ApiMember member, string author, IReadOnlyList<Comment> comments, ApiModel? model = null, bool canManage = false)
+    public static string MemberPage(ApiType owner, ApiMember member, string author, IReadOnlyList<Comment>? comments, ApiModel? model = null, bool canManage = false)
     {
         var kindBadge = $"""<span class="kindbadge">{Esc(KindLabel(member))}</span>""";
         var crumbs = $"""<div class="crumbs">{Link("/type/" + owner.Slug, owner.Name)} / <span>{Esc(member.Name)}</span></div>""";
         var summary = Wrap("summary", member.Summary);
         var returns = WrapSection("Возвращаемое значение", member.Returns);
         var remarks = WrapSection("Примечания", member.Remarks);
-        var commentsHtml = Comments(owner.Slug + "/" + member.Slug, author, comments, canManage);
+        var commentsHtml = comments is null ? "" : Comments(owner.Slug + "/" + member.Slug, author, comments, canManage);
 
         return $"""
             {crumbs}

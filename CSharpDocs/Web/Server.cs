@@ -12,7 +12,8 @@ public sealed class DocsServer
     private const int SearchResultLimit = 10;
 
     private readonly ApiModel _model;
-    private readonly CommentStore _store;
+    private readonly CommentStore? _store;
+    public bool CommentsEnabled => _store is not null;
     private readonly Dictionary<string, byte[]> _staticFiles;
     private readonly bool _mcpReadOnly;
     private readonly string _commentAdminKey;
@@ -20,7 +21,7 @@ public sealed class DocsServer
     // Дерево неизменно на весь запуск — храним сжатую копию.
     private readonly byte[] _treeGzip;
 
-    public DocsServer(ApiModel model, CommentStore store, Dictionary<string, byte[]> staticFiles, bool mcpReadOnly = false, string commentAdminKey = "")
+    public DocsServer(ApiModel model, CommentStore? store, Dictionary<string, byte[]> staticFiles, bool mcpReadOnly = false, string commentAdminKey = "")
     {
         _model = model;
         _store = store;
@@ -37,7 +38,7 @@ public sealed class DocsServer
     {
         if (!_model.BySlug.TryGetValue(slug, out var t))
             return DocResponse.NotFound;
-        return Render(t.Name, Pages.TypePage(t, "", _store.ForTarget(t.Slug), !_commentAdminKey.Equals("", StringComparison.Ordinal)), fragment);
+        return Render(t.Name, Pages.TypePage(t, "", _store?.ForTarget(t.Slug), !_commentAdminKey.Equals("", StringComparison.Ordinal)), fragment);
     }
 
     public DocResponse MemberPage(string slug, string member, bool fragment = false)
@@ -48,10 +49,16 @@ public sealed class DocsServer
             ?? t.Extensions.FirstOrDefault(x => x.Slug == member);
         if (m is null)
             return DocResponse.NotFound;
-        return Render(t.Name + "." + m.Name, Pages.MemberPage(t, m, "", _store.ForTarget(t.Slug + "/" + m.Slug), _model, !_commentAdminKey.Equals("", StringComparison.Ordinal)), fragment);
+        return Render(t.Name + "." + m.Name, Pages.MemberPage(t, m, "", _store?.ForTarget(t.Slug + "/" + m.Slug), _model, !_commentAdminKey.Equals("", StringComparison.Ordinal)), fragment);
     }
 
-    public DocResponse AllComments(bool fragment = false) => Render("Все комментарии", Pages.AllCommentsPage(_store.All(), _model, !_commentAdminKey.Equals("", StringComparison.Ordinal)), fragment);
+    public DocResponse AllComments(bool fragment = false)
+    {
+        if (_store is null)
+            return DocResponse.NotFound;
+
+        return Render("Все комментарии", Pages.AllCommentsPage(_store.All(), _model, !_commentAdminKey.Equals("", StringComparison.Ordinal)), fragment);
+    }
 
     /// <summary>JSON со всей структурой дерева типов для клиента (gzip при поддержке).</summary>
     public DocResponse ApiTree(bool acceptGzip = false) => acceptGzip
@@ -61,6 +68,8 @@ public sealed class DocsServer
     /// <summary>JSON-объект «slug → число комментариев» для индикации в дереве.</summary>
     public DocResponse ApiComments()
     {
+        if (_store is null)
+            return DocResponse.NotFound;
         var json = ApiJson.BuildCounts(_store.Counts());
         return new DocResponse(200, "application/json; charset=utf-8", Encoding.UTF8.GetBytes(json));
     }
@@ -93,7 +102,7 @@ public sealed class DocsServer
             }
         }
 
-        foreach (var comment in _store.All())
+        foreach (var comment in _store?.All() ?? [])
         {
             var commentMatch = MatchScore(alternatives, (comment.TargetTitle, 250), (comment.Body, 150), (comment.Author, 25));
             if (commentMatch.Score > 0)
@@ -295,6 +304,8 @@ public sealed class DocsServer
 
     public string GetComments(string slug)
     {
+        if (_store is null)
+            return "Comments are disabled.";
         if (!TryResolveTarget(slug, out var target, out _))
             return "Documentation item not found.";
         var comments = _store.ForTarget(target);
@@ -305,6 +316,8 @@ public sealed class DocsServer
 
     public string AddMcpComment(string slug, string author, string body)
     {
+        if (_store is null)
+            return "Comments are disabled.";
         if (_mcpReadOnly)
             return "Adding comments is disabled because MCP is in read-only mode.";
         if (!TryResolveTarget(slug, out var target, out var title))
@@ -341,6 +354,8 @@ public sealed class DocsServer
 
     private void AppendComments(StringBuilder text, string target)
     {
+        if (_store is null)
+            return;
         var comments = _store.ForTarget(target);
         if (comments.Count == 0)
             return;
@@ -379,6 +394,8 @@ public sealed class DocsServer
 
     public DocResponse AddComment(CommentForm form)
     {
+        if (_store is null)
+            return DocResponse.NotFound;
         if (!TryResolveTarget(form.Target, out var target, out var title))
             return DocResponse.NotFound;
 
@@ -400,6 +417,8 @@ public sealed class DocsServer
 
     private DocResponse ChangeComment(long id, string expectedBody, string body, string key, string returnUrl, bool delete)
     {
+        if (_store is null)
+            return DocResponse.NotFound;
         if (_commentAdminKey.Length == 0 || !System.Security.Cryptography.CryptographicOperations.FixedTimeEquals(
                 Encoding.UTF8.GetBytes(_commentAdminKey), Encoding.UTF8.GetBytes(key)))
             return new DocResponse(403, "text/plain; charset=utf-8", Encoding.UTF8.GetBytes("Изменение комментариев запрещено."));
@@ -433,7 +452,7 @@ public sealed class DocsServer
             : DocResponse.NotFound;
     }
 
-    private string HomePage() => Pages.HomePage(_model);
+    private string HomePage() => Pages.HomePage(_model, CommentsEnabled);
 
     private DocResponse Render(string pageTitle, string body, bool fragment)
     {
@@ -444,7 +463,8 @@ public sealed class DocsServer
             Brand: _model.Title,
             PageTitle: pageTitle,
             Source: _model.Meta.SiteName.Length > 0 ? _model.Meta.SiteName : _model.Version,
-            TargetFramework: _model.Meta.TargetFramework);
+            TargetFramework: _model.Meta.TargetFramework,
+            CommentsEnabled: CommentsEnabled);
         return DocResponse.Html(Layout.Page(chrome, "", body));
     }
 
@@ -462,9 +482,11 @@ public sealed class DocsServer
         app.MapGet("/type/{slug}", (HttpRequest r, string slug) => ToResult(TypePage(slug, IsFragment(r))));
         app.MapGet("/type/{slug}/{member}", (HttpRequest r, string slug, string member) => ToResult(MemberPage(slug, member, IsFragment(r))));
         app.MapGet("/api/tree", (HttpRequest r) => ToResult(ApiTree(AcceptsGzip(r))));
+        app.MapGet("/static/{file}", (string file) => ToResult(Static(file)));
+        if (!CommentsEnabled)
+            return;
         app.MapGet("/api/comments", () => ToResult(ApiComments()));
         app.MapGet("/all", (HttpRequest r) => ToResult(AllComments(IsFragment(r))));
-        app.MapGet("/static/{file}", (string file) => ToResult(Static(file)));
         app.MapPost("/comment", async (HttpRequest request) =>
         {
             var form = await request.ReadFormAsync();

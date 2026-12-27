@@ -19,6 +19,40 @@ public class ServerTests
     private static string Body(DocResponse response) => Encoding.UTF8.GetString(response.Body);
 
     [Fact]
+    public void Comments_Can_Be_Enabled_And_Disabled_With_Arguments()
+    {
+        var xml = Environment.GetEnvironmentVariable("CSHARPDOCS_XML");
+        if (string.IsNullOrEmpty(xml) || !File.Exists(xml))
+            Assert.Skip("Сэмпл не задан: установите CSHARPDOCS_XML");
+
+        var enabled = Options.FromArgs(["-xml", xml!, "-comments"]);
+        var disabled = Options.FromArgs(["-xml", xml!, "-comments", "false"]);
+
+        Assert.True(enabled.CommentsEnabled);
+        Assert.False(disabled.CommentsEnabled);
+    }
+
+    [Fact]
+    public void Disabled_Comments_Are_Unavailable()
+    {
+        var model = TestModel.LoadOrSkip();
+        var type = model.Types.First(t => t.Members.Count > 0);
+        var server = new DocsServer(model, null, []);
+
+        Assert.False(server.CommentsEnabled);
+        Assert.DoesNotContain("Все комментарии", Body(server.Home()));
+        Assert.DoesNotContain("comment-form", Body(server.TypePage(type.Slug)));
+        Assert.DoesNotContain("comment-form", Body(server.MemberPage(type.Slug, type.Members[0].Slug)));
+        Assert.Equal(404, server.AllComments().Status);
+        Assert.Equal(404, server.ApiComments().Status);
+        Assert.Equal(404, server.AddComment(new CommentForm(type.Slug, "Author", "Text")).Status);
+        Assert.Equal(404, server.EditComment(1, "old", "new", "key").Status);
+        Assert.Equal(404, server.DeleteComment(1, "old", "key").Status);
+        Assert.Equal("Comments are disabled.", server.GetComments(type.Slug));
+        Assert.Equal("Comments are disabled.", server.AddMcpComment(type.Slug, "Author", "Text"));
+    }
+
+    [Fact]
     public void Home_Returns_Html()
     {
         var (server, model, db) = Create();

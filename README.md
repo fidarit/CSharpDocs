@@ -14,7 +14,7 @@ it as a searchable website.
 - Browse namespaces, types, and members in an API tree, with a page for each item.
 - Search names and descriptions. Spaces require all terms, `|` separates
   alternatives, and quotes match a phrase.
-- Read and add Markdown comments; browse all comments at `/all`.
+- Optionally read and add Markdown comments; browse all comments at `/all`.
 - Optionally expose documentation and comments through an MCP endpoint.
 - Run against an XML and DLL pair, a `.nupkg` file, or a package in the local
   NuGet cache.
@@ -23,8 +23,8 @@ it as a searchable website.
 
 CSharpDocs reads descriptions from the compiler-generated XML file and API
 structure from the matching DLL's metadata. It builds an in-memory model and
-serves a page for each documented element. Comments are stored separately in a
-local SQLite database; the source assembly is read as metadata.
+serves a page for each documented element. When enabled, comments are stored in
+a local SQLite database; the source assembly is read as metadata.
 
 ## Requirements
 
@@ -90,11 +90,15 @@ the package. `API_PACKAGE=MyLibrary` can be used instead of `-package MyLibrary`
 | `-package` | `API_PACKAGE` | Package ID to look up in the local NuGet cache |
 | `-title` | `API Docs` | Site title |
 | `-version` | Detected from source path | Displayed version |
-| `-db` | `comments.db` | SQLite database for comments |
+| `-comments` | `false` | Enable comments; also configurable with `COMMENTS_ENABLED=true` |
+| `-db` | `comments.db` | SQLite database for comments when enabled |
 | `-mcp` | `false` | Enable the Streamable HTTP MCP endpoint at `/mcp` |
 | `-mcp-read-only` | `false` | Disable comment creation through MCP |
 
-MCP supports searching documentation and comments, reading an item with its
+Comments are disabled by default. Pass `-comments` or set `COMMENTS_ENABLED=true`
+to enable them. Existing databases remain untouched while comments are disabled.
+
+When comments are enabled, MCP supports searching documentation and comments, reading an item with its
 comments, and reading comments separately. It also supports adding comments
 unless read-only mode is enabled. For example, use `-mcp -mcp-read-only` to
 enable read-only access. The equivalent environment variables are
@@ -142,7 +146,7 @@ docker run --rm -p 8080:8080 \
 
 ## Security and data
 
-Comments can be added without authentication and are stored with author names
+When enabled, comments can be added without authentication and are stored with author names
 in SQLite. Editing and deletion are disabled by default; setting
 `COMMENTS_ADMIN_KEY` enables them using a shared key. Keep the key secret and
 use HTTPS.

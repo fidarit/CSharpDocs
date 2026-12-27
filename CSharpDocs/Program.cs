@@ -22,12 +22,11 @@ model.Meta.Authors = options.PackageAuthors;
 options.ReleaseSourceData();
 Console.WriteLine($"Загружено типов: {model.Types.Count}");
 
-var store = new CommentStore(options.DbPath);
+using var store = options.CommentsEnabled ? new CommentStore(options.DbPath) : null;
 var docsServer = new DocsServer(model, store, LoadStatic(), options.McpReadOnly, options.CommentAdminKey);
 var mcpService = new McpService(docsServer, options.McpEnabled, options.McpReadOnly);
 var builder = WebApplication.CreateSlimBuilder(args);
 builder.WebHost.UseUrls(options.Urls);
-builder.Services.AddSingleton(store);
 mcpService.Configure(builder);
 
 var app = builder.Build();
@@ -35,14 +34,7 @@ docsServer.Map(app);
 mcpService.Map(app);
 
 Console.WriteLine($"Документация доступна на {options.Urls}");
-try
-{
-    app.Run();
-}
-finally
-{
-    store.Dispose();
-}
+app.Run();
 
 static Dictionary<string, byte[]> LoadStatic()
 {

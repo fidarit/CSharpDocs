@@ -9,7 +9,7 @@ namespace CSharpDocs.Web;
 /// <param name="PageTitle">Заголовок конкретной страницы для тега title.</param>
 /// <param name="Source">Имя источника: пакет/сборка с версией.</param>
 /// <param name="TargetFramework">Целевой фреймворк (может быть пустым).</param>
-public sealed record Chrome(string Brand, string PageTitle, string Source, string TargetFramework);
+public sealed record Chrome(string Brand, string PageTitle, string Source, string TargetFramework, bool CommentsEnabled = true);
 
 /// <summary>
 /// Каркас страницы: шапка сайдбара, пустой контейнер дерева и область контента.
@@ -39,7 +39,7 @@ public static class Layout
               <link rel="stylesheet" href="/static/style.css">
               <link rel="stylesheet" href="/static/highlight.css">
             </head>
-            <body>
+            <body data-comments-enabled="{chrome.CommentsEnabled.ToString().ToLowerInvariant()}">
             <div class="layout">
               <aside class="sidebar">
                 <div class="sidebar-top">

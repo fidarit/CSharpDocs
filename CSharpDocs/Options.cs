@@ -9,6 +9,7 @@ public sealed class Options
     public string DbPath { get; init; } = "comments.db";
     public string Version { get; init; } = "dev";
     public string Title { get; init; } = "API Docs";
+    public bool CommentsEnabled { get; init; }
     public bool McpEnabled { get; init; }
     public bool McpReadOnly { get; init; }
     public string CommentAdminKey { get; init; } = "";
@@ -74,6 +75,7 @@ public sealed class Options
             DbPath = db,
             Version = version,
             Title = title,
+            CommentsEnabled = ReadBooleanOption(map.GetValueOrDefault("comments"), Environment.GetEnvironmentVariable("COMMENTS_ENABLED")),
             McpEnabled = mcpEnabled,
             McpReadOnly = mcpReadOnly,
             CommentAdminKey = Environment.GetEnvironmentVariable("COMMENTS_ADMIN_KEY") ?? "",
