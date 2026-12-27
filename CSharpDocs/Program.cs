@@ -20,7 +20,7 @@ model.Meta.PackageVersion = options.PackageVersion;
 model.Meta.PackageDescription = options.PackageDescription;
 model.Meta.Authors = options.PackageAuthors;
 options.ReleaseSourceData();
-Console.WriteLine($"Загружено типов: {model.Types.Count}");
+Console.WriteLine(string.Format(UiLanguage.Translate("loaded_types", options.DefaultLanguage), model.Types.Count));
 
 using var store = options.CommentsEnabled ? new CommentStore(options.DbPath) : null;
 var docsServer = new DocsServer(model, store, LoadStatic(), options.McpReadOnly, options.CommentAdminKey);
@@ -30,10 +30,14 @@ builder.WebHost.UseUrls(options.Urls);
 mcpService.Configure(builder);
 
 var app = builder.Build();
+app.Use(async (context, next) =>
+{
+    await UiLanguage.UseAsync(options.DefaultLanguage, next);
+});
 docsServer.Map(app);
 mcpService.Map(app);
 
-Console.WriteLine($"Документация доступна на {options.Urls}");
+Console.WriteLine(string.Format(UiLanguage.Translate("documentation_available", options.DefaultLanguage), options.Urls));
 app.Run();
 
 static Dictionary<string, byte[]> LoadStatic()

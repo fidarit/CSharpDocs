@@ -14,6 +14,7 @@ it as a searchable website.
 - Browse namespaces, types, and members in an API tree, with a page for each item.
 - Search names and descriptions. Spaces require all terms, `|` separates
   alternatives, and quotes match a phrase.
+- Interface languages: English, Russian, and Spanish.
 - Optionally read and add Markdown comments; browse all comments at `/all`.
 - Optionally expose documentation and comments through an MCP endpoint.
 - Run against an XML and DLL pair, a `.nupkg` file, or a package in the local
@@ -90,10 +91,14 @@ the package. `API_PACKAGE=MyLibrary` can be used instead of `-package MyLibrary`
 | `-package` | `API_PACKAGE` | Package ID to look up in the local NuGet cache |
 | `-title` | `API Docs` | Site title |
 | `-version` | Detected from source path | Displayed version |
+| `-language` | `en` | Default interface language: `ru`, `en`, or `es`; also configurable with `UI_LANGUAGE` |
 | `-comments` | `false` | Enable comments; also configurable with `COMMENTS_ENABLED=true` |
 | `-db` | `comments.db` | SQLite database for comments when enabled |
 | `-mcp` | `false` | Enable the Streamable HTTP MCP endpoint at `/mcp` |
 | `-mcp-read-only` | `false` | Disable comment creation through MCP |
+
+The interface and application startup messages use the configured language; library
+documentation and user comments are not translated.
 
 Comments are disabled by default. Pass `-comments` or set `COMMENTS_ENABLED=true`
 to enable them. Existing databases remain untouched while comments are disabled.
@@ -163,8 +168,7 @@ it does not disable comments through the web interface.
 - The package reader currently chooses XML and DLL entries independently.
   Packages with multiple assemblies or target frameworks may select a pair
   that does not match; use `-xml` and `-dll` to select the files explicitly.
-- The Docker image currently targets Linux x64. The user interface and some
-  diagnostic messages contain Russian text.
+- The Docker image currently targets Linux x64.
 - Adding comments does not require authentication. Editing and deletion use a
   shared admin key when configured. Protect public deployments with access
   controls and plan for comment storage.

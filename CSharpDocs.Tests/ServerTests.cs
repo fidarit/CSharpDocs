@@ -40,7 +40,7 @@ public class ServerTests
         var server = new DocsServer(model, null, []);
 
         Assert.False(server.CommentsEnabled);
-        Assert.DoesNotContain("Все комментарии", Body(server.Home()));
+        Assert.DoesNotContain("href=\"/all\"", Body(server.Home()));
         Assert.DoesNotContain("comment-form", Body(server.TypePage(type.Slug)));
         Assert.DoesNotContain("comment-form", Body(server.MemberPage(type.Slug, type.Members[0].Slug)));
         Assert.Equal(404, server.AllComments().Status);
@@ -61,7 +61,7 @@ public class ServerTests
             var response = server.Home();
             Assert.Equal(200, response.Status);
             Assert.Contains(model.Title, Body(response));
-            Assert.Contains("Все комментарии", Body(response));
+            Assert.Contains("href=\"/all\"", Body(response));
         }
         finally { File.Delete(db); }
     }
@@ -75,7 +75,7 @@ public class ServerTests
             var type = model.Types.First(t => t.Parent is not null && t.Members.Count > 0);
             var typePage = server.TypePage(type.Slug);
             Assert.Equal(200, typePage.Status);
-            Assert.Contains("Наследование", Body(typePage));
+            Assert.Contains("Inheritance", Body(typePage));
 
             var member = type.Members[0];
             var memberPage = server.MemberPage(type.Slug, member.Slug);
@@ -154,7 +154,7 @@ public class ServerTests
             var fragment = server.TypePage(withParent.Slug, fragment: true);
             Assert.Equal(200, fragment.Status);
             Assert.DoesNotContain("<html", Body(fragment));
-            Assert.Contains("Наследование", Body(fragment));
+            Assert.Contains("Inheritance", Body(fragment));
 
             // Полная страница: с каркасом.
             Assert.Contains("<html", Body(server.TypePage(withParent.Slug)));

@@ -57,7 +57,7 @@ public sealed class DocsServer
         if (_store is null)
             return DocResponse.NotFound;
 
-        return Render("Все комментарии", Pages.AllCommentsPage(_store.All(), _model, !_commentAdminKey.Equals("", StringComparison.Ordinal)), fragment);
+        return Render(UiLanguage.Translate("all_comments"), Pages.AllCommentsPage(_store.All(), _model, !_commentAdminKey.Equals("", StringComparison.Ordinal)), fragment);
     }
 
     /// <summary>JSON со всей структурой дерева типов для клиента (gzip при поддержке).</summary>
@@ -421,17 +421,17 @@ public sealed class DocsServer
             return DocResponse.NotFound;
         if (_commentAdminKey.Length == 0 || !System.Security.Cryptography.CryptographicOperations.FixedTimeEquals(
                 Encoding.UTF8.GetBytes(_commentAdminKey), Encoding.UTF8.GetBytes(key)))
-            return new DocResponse(403, "text/plain; charset=utf-8", Encoding.UTF8.GetBytes("Изменение комментариев запрещено."));
+            return new DocResponse(403, "text/plain; charset=utf-8", Encoding.UTF8.GetBytes(UiLanguage.Translate("comment_changes_forbidden")));
         if (!delete && string.IsNullOrWhiteSpace(body))
-            return new DocResponse(400, "text/plain; charset=utf-8", Encoding.UTF8.GetBytes("Комментарий не может быть пустым."));
+            return new DocResponse(400, "text/plain; charset=utf-8", Encoding.UTF8.GetBytes(UiLanguage.Translate("comment_empty")));
         if (body.Length > 10000)
-            return new DocResponse(400, "text/plain; charset=utf-8", Encoding.UTF8.GetBytes("Комментарий слишком длинный."));
+            return new DocResponse(400, "text/plain; charset=utf-8", Encoding.UTF8.GetBytes(UiLanguage.Translate("comment_too_long")));
         var target = _store.TargetFor(id);
         if (target is null)
-            return new DocResponse(404, "text/plain; charset=utf-8", Encoding.UTF8.GetBytes("Комментарий не найден."));
+            return new DocResponse(404, "text/plain; charset=utf-8", Encoding.UTF8.GetBytes(UiLanguage.Translate("comment_not_found")));
         var changed = delete ? _store.Delete(id, expectedBody) : _store.Update(id, expectedBody, body);
         if (!changed)
-            return new DocResponse(409, "text/plain; charset=utf-8", Encoding.UTF8.GetBytes("Комментарий уже изменён или удалён. Обновите страницу."));
+            return new DocResponse(409, "text/plain; charset=utf-8", Encoding.UTF8.GetBytes(UiLanguage.Translate("comment_conflict")));
         var destination = IsLocalReturnUrl(returnUrl) ? returnUrl : "/type/" + target + "#comments";
         return DocResponse.Redirect(destination);
     }
@@ -471,6 +471,7 @@ public sealed class DocsServer
     private static string ContentType(string file) => file switch
     {
         _ when file.EndsWith(".css", StringComparison.Ordinal) => "text/css; charset=utf-8",
+        _ when file.EndsWith(".json", StringComparison.Ordinal) => "application/json; charset=utf-8",
         _ when file.EndsWith(".js", StringComparison.Ordinal) => "text/javascript; charset=utf-8",
         _ => "application/octet-stream",
     };

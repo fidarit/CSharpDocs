@@ -13,36 +13,36 @@ public static class Pages
         var meta = model.Meta;
         var packageRows = meta.HasPackage
             ? $"""
-                <dt>Пакет</dt><dd>{Esc(meta.PackageId)}{(meta.PackageVersion.Length > 0 ? " " + Esc(meta.PackageVersion) : "")}</dd>
-                {(meta.Authors.Length > 0 ? $"<dt>Авторы</dt><dd>{Esc(meta.Authors)}</dd>" : "")}
-                {(meta.PackageDescription.Length > 0 ? $"<dt>Описание</dt><dd>{Esc(meta.PackageDescription)}</dd>" : "")}
+                <dt>{Esc(UiLanguage.Translate("package"))}</dt><dd>{Esc(meta.PackageId)}{(meta.PackageVersion.Length > 0 ? " " + Esc(meta.PackageVersion) : "")}</dd>
+                {(meta.Authors.Length > 0 ? $"<dt>{Esc(UiLanguage.Translate("authors"))}</dt><dd>{Esc(meta.Authors)}</dd>" : "")}
+                {(meta.PackageDescription.Length > 0 ? $"<dt>{Esc(UiLanguage.Translate("description"))}</dt><dd>{Esc(meta.PackageDescription)}</dd>" : "")}
               """
             : "";
-        var tfm = meta.TargetFramework.Length > 0 ? $"<dt>Платформа</dt><dd>{Esc(meta.TargetFramework)}</dd>" : "";
+        var tfm = meta.TargetFramework.Length > 0 ? $"<dt>{Esc(UiLanguage.Translate("framework"))}</dt><dd>{Esc(meta.TargetFramework)}</dd>" : "";
 
         return $"""
             <h1>{Esc(model.Title)}</h1>
-            <p class="muted">Документация API. Выберите тип в дереве слева или воспользуйтесь поиском.</p>
-            <h2>Сборка</h2>
+            <p class="muted">{Esc(UiLanguage.Translate("home_hint"))}</p>
+            <h2>{Esc(UiLanguage.Translate("assembly"))}</h2>
             <div class="dl">
-              {(meta.AssemblyName.Length > 0 ? $"<dt>Сборка</dt><dd>{Esc(meta.AssemblyName)}</dd>" : "")}
-              {(meta.AssemblyVersion.Length > 0 ? $"<dt>Версия сборки</dt><dd>{Esc(meta.AssemblyVersion)}</dd>" : "")}
+              {(meta.AssemblyName.Length > 0 ? $"<dt>{Esc(UiLanguage.Translate("assembly"))}</dt><dd>{Esc(meta.AssemblyName)}</dd>" : "")}
+              {(meta.AssemblyVersion.Length > 0 ? $"<dt>{Esc(UiLanguage.Translate("assembly_version"))}</dt><dd>{Esc(meta.AssemblyVersion)}</dd>" : "")}
               {tfm}
-              <dt>Типов</dt><dd>{model.Types.Count}</dd>
-              <dt>Членов</dt><dd>{model.Types.Sum(t => t.Members.Count)}</dd>
-              <dt>Размер XML</dt><dd>{FormatSize(meta.XmlSize)}</dd>
-              <dt>Размер DLL</dt><dd>{FormatSize(meta.DllSize)}</dd>
+              <dt>{Esc(UiLanguage.Translate("types_count"))}</dt><dd>{model.Types.Count}</dd>
+              <dt>{Esc(UiLanguage.Translate("members_count"))}</dt><dd>{model.Types.Sum(t => t.Members.Count)}</dd>
+              <dt>{Esc(UiLanguage.Translate("xml_size"))}</dt><dd>{FormatSize(meta.XmlSize)}</dd>
+              <dt>{Esc(UiLanguage.Translate("dll_size"))}</dt><dd>{FormatSize(meta.DllSize)}</dd>
             </div>
-            {(meta.HasPackage ? $"<h2>Пакет</h2><div class=\"dl\">{packageRows}</div>" : "")}
-            {(commentsEnabled ? $"<p class=\"muted\">{Link("/all", "Все комментарии")}</p>" : "")}
+            {(meta.HasPackage ? $"<h2>{Esc(UiLanguage.Translate("package"))}</h2><div class=\"dl\">{packageRows}</div>" : "")}
+            {(commentsEnabled ? $"<p class=\"muted\">{Link("/all", UiLanguage.Translate("all_comments"))}</p>" : "")}
             """;
     }
 
     private static string FormatSize(long bytes) => bytes switch
     {
-        >= 1024 * 1024 => $"{bytes / 1024.0 / 1024.0:0.##} МБ",
-        >= 1024 => $"{bytes / 1024.0:0.#} КБ",
-        _ => $"{bytes} Б",
+        >= 1024 * 1024 => $"{bytes / 1024.0 / 1024.0:0.##} MB",
+        >= 1024 => $"{bytes / 1024.0:0.#} KB",
+        _ => $"{bytes} B",
     };
 
     public static string TypePage(ApiType type, string author, IReadOnlyList<Comment>? comments, bool canManage = false)
@@ -50,9 +50,9 @@ public static class Pages
         var kindBadge = $"""<span class="kindbadge">{Esc(type.KindLabel)}</span>""";
         var inheritance = type.Parent is null
             ? ""
-            : $"""<h2>Наследование</h2><div class="signature">class {Esc(type.Name)} : {Link("/type/" + type.Parent.Slug, type.Parent.Name)}</div>""";
+            : $"""<h2>{Esc(UiLanguage.Translate("inheritance"))}</h2><div class="signature">class {Esc(type.Name)} : {Link("/type/" + type.Parent.Slug, type.Parent.Name)}</div>""";
         var summary = Wrap("summary", type.Summary);
-        var remarks = WrapSection("Примечания", type.Remarks);
+        var remarks = WrapSection(UiLanguage.Translate("remarks"), type.Remarks);
         var children = ChildrenSection(type);
         var commentsHtml = comments is null ? "" : Comments(type.Slug, author, comments, canManage);
 
@@ -63,12 +63,12 @@ public static class Pages
             {summary}
             {inheritance}
             {remarks}
-            {MemberTable("Конструкторы", type.Members.Where(m => m.IsConstructor))}
-            {MemberTable("Значения", type.Members.Where(m => m.Kind == MemberKind.Field))}
-            {MemberTable("Свойства", type.Members.Where(m => m.Kind == MemberKind.Property))}
-            {MemberTable("Методы", type.Members.Where(m => m.Kind == MemberKind.Method && !m.IsConstructor))}
-            {MemberTable("События", type.Members.Where(m => m.Kind == MemberKind.Event))}
-            {MemberTable("Методы-расширения", type.Extensions)}
+            {MemberTable(UiLanguage.Translate("constructors"), type.Members.Where(m => m.IsConstructor))}
+            {MemberTable(UiLanguage.Translate("values"), type.Members.Where(m => m.Kind == MemberKind.Field))}
+            {MemberTable(UiLanguage.Translate("properties"), type.Members.Where(m => m.Kind == MemberKind.Property))}
+            {MemberTable(UiLanguage.Translate("methods"), type.Members.Where(m => m.Kind == MemberKind.Method && !m.IsConstructor))}
+            {MemberTable(UiLanguage.Translate("events"), type.Members.Where(m => m.Kind == MemberKind.Event))}
+            {MemberTable(UiLanguage.Translate("extension_methods"), type.Extensions)}
             {children}
             {commentsHtml}
             """;
@@ -79,8 +79,8 @@ public static class Pages
         var kindBadge = $"""<span class="kindbadge">{Esc(KindLabel(member))}</span>""";
         var crumbs = $"""<div class="crumbs">{Link("/type/" + owner.Slug, owner.Name)} / <span>{Esc(member.Name)}</span></div>""";
         var summary = Wrap("summary", member.Summary);
-        var returns = WrapSection("Возвращаемое значение", member.Returns);
-        var remarks = WrapSection("Примечания", member.Remarks);
+        var returns = WrapSection(UiLanguage.Translate("return_value"), member.Returns);
+        var remarks = WrapSection(UiLanguage.Translate("remarks"), member.Remarks);
         var commentsHtml = comments is null ? "" : Comments(owner.Slug + "/" + member.Slug, author, comments, canManage);
 
         return $"""
@@ -88,9 +88,9 @@ public static class Pages
             <h1>{Esc(member.Name)} {kindBadge}</h1>
             <div class="signature">{(model is null ? Highlight(member.Signature) : Highlight(member.Signature, model))}</div>
             {summary}
-            {DescriptionList("Параметры", member.ParamDocs.Select(p => (p.Name, p.Summary)))}
+            {DescriptionList(UiLanguage.Translate("parameters"), member.ParamDocs.Select(p => (p.Name, p.Summary)))}
             {returns}
-            {DescriptionList("Исключения", member.Exceptions.Select(e => (e.Cref, e.Summary)))}
+            {DescriptionList(UiLanguage.Translate("exceptions"), member.Exceptions.Select(e => (e.Cref, e.Summary)))}
             {remarks}
             {commentsHtml}
             """;
@@ -99,12 +99,12 @@ public static class Pages
     public static string AllCommentsPage(IReadOnlyList<Comment> list, ApiModel model, bool canManage = false)
     {
         var body = list.Count == 0
-            ? "<p>Комментариев пока нет.</p>"
+            ? $"<p>{Esc(UiLanguage.Translate("no_comments"))}</p>"
             : string.Concat(list.Select(comment => CommentBlockWithTarget(comment, model, canManage)));
 
         return $"""
-            <h1>Все комментарии</h1>
-            <p class="muted">Всего: {list.Count}</p>
+            <h1>{Esc(UiLanguage.Translate("all_comments"))}</h1>
+            <p class="muted">{Esc(UiLanguage.Translate("total"))}: {list.Count}</p>
             <div class="allcomments">{body}</div>
             """;
     }
@@ -114,18 +114,18 @@ public static class Pages
     private static string Comments(string target, string author, IReadOnlyList<Comment> list, bool canManage = false)
     {
         var body = list.Count == 0
-            ? """<p class="muted">Пока нет комментариев.</p>"""
+            ? $"""<p class="muted">{Esc(UiLanguage.Translate("no_comments_yet"))}</p>"""
             : string.Concat(list.Select(comment => CommentBlock(comment, canManage)));
 
         return $"""
             <div class="comments" id="comments">
-            <h2>Комментарии</h2>
+            <h2>{Esc(UiLanguage.Translate("comments"))}</h2>
             {body}
             <form class="comment-form" method="post" action="/comment">
               <input type="hidden" name="target" value="{Esc(target)}">
-              <input type="text" name="author" placeholder="Ваше имя" value="{Esc(author)}" required>
-              <textarea name="body" rows="4" placeholder="Комментарий..." required></textarea>
-              <button type="submit">Отправить</button>
+              <input type="text" name="author" placeholder="{Esc(UiLanguage.Translate("your_name"))}" value="{Esc(author)}" required>
+              <textarea name="body" rows="4" placeholder="{Esc(UiLanguage.Translate("comment_placeholder"))}" required></textarea>
+              <button type="submit">{Esc(UiLanguage.Translate("send"))}</button>
             </form>
             </div>
             """;
@@ -141,12 +141,12 @@ public static class Pages
 
     private static string CommentControls(Comment comment) => $"""
         <div class="comment-manage">
-          <button type="button" class="comment-edit-toggle" data-id="{comment.Id}" data-body="{Esc(comment.Body)}" aria-label="Редактировать комментарий" title="Редактировать">✎</button>
+          <button type="button" class="comment-edit-toggle" data-id="{comment.Id}" data-body="{Esc(comment.Body)}" aria-label="{Esc(UiLanguage.Translate("edit_comment"))}" title="{Esc(UiLanguage.Translate("edit"))}">✎</button>
           <form method="post" action="/comment/{comment.Id}/delete">
             <input type="hidden" name="expected" value="{Esc(comment.Body)}">
             <input type="hidden" name="key">
             <input type="hidden" name="returnUrl">
-            <button type="submit" class="comment-delete" aria-label="Удалить комментарий" title="Удалить" onclick="return confirm('Удалить комментарий без возможности восстановления?')">×</button>
+            <button type="submit" class="comment-delete" aria-label="{Esc(UiLanguage.Translate("delete"))}" title="{Esc(UiLanguage.Translate("delete"))}" data-confirm="{Esc(UiLanguage.Translate("confirm_delete"))}" onclick="return confirm(this.dataset.confirm)">×</button>
           </form>
         </div>
         """;
@@ -229,7 +229,7 @@ public static class Pages
             </tr>
             """));
 
-        return $"""<h2>Наследники</h2><table class="members">{rows}</table>""";
+        return $"""<h2>{Esc(UiLanguage.Translate("derived_types"))}</h2><table class="members">{rows}</table>""";
     }
 
     /// <summary>Оборачивает непустой HTML в div с классом.</summary>

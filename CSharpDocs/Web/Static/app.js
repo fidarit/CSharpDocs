@@ -1,10 +1,16 @@
 (function () {
   "use strict";
 
+  var messages = JSON.parse(document.body.dataset.uiMessages || "{}");
+
+  function translate(key) {
+    return messages[key] || key;
+  }
+
   // --- Тема: system → light → dark по кругу ---
   var THEME_STORE = "csharp-docs:theme";
   var THEME_ICONS = { system: "\u25D0", light: "\u2600", dark: "\u263D" };
-  var THEME_TITLES = { system: "Тема: системная", light: "Тема: светлая", dark: "Тема: тёмная" };
+  var THEME_TITLES = { system: translate("theme_system"), light: translate("theme_light"), dark: translate("theme_dark") };
 
   function initTheme() {
     var button = document.getElementById("theme-toggle");
@@ -52,7 +58,7 @@
         dialog = document.createElement("dialog");
         dialog.id = "comment-key-dialog";
         dialog.className = "comment-key-dialog";
-        dialog.innerHTML = '<form method="dialog"><h2>Управление комментариями</h2><label>Ключ управления<input type="password" name="key" autocomplete="current-password" required></label><div class="comment-key-actions"><button value="cancel" formnovalidate>Отмена</button><button value="ok">Продолжить</button></div></form>';
+        dialog.innerHTML = '<form method="dialog"><h2>' + translate("manage_comments") + '</h2><label>' + translate("admin_key") + '<input type="password" name="key" autocomplete="current-password" required></label><div class="comment-key-actions"><button value="cancel" formnovalidate>' + translate("cancel") + '</button><button value="ok">' + translate("continue") + '</button></div></form>';
         document.body.appendChild(dialog);
       }
       var input = dialog.querySelector('input[name="key"]');
@@ -79,7 +85,7 @@
         dialog = document.createElement("dialog");
         dialog.id = "comment-edit-dialog";
         dialog.className = "comment-edit-dialog";
-        dialog.innerHTML = '<form><h2>Редактировать комментарий</h2><textarea name="body" rows="8" maxlength="10000" required></textarea><div class="comment-edit-actions"><button type="button" class="comment-edit-cancel">Отмена</button><button type="submit">Сохранить</button></div></form>';
+        dialog.innerHTML = '<form><h2>' + translate("edit_comment") + '</h2><textarea name="body" rows="8" maxlength="10000" required></textarea><div class="comment-edit-actions"><button type="button" class="comment-edit-cancel">' + translate("cancel") + '</button><button type="submit">' + translate("save") + '</button></div></form>';
         document.body.appendChild(dialog);
         dialog.querySelector("form").addEventListener("submit", function (event) {
           event.preventDefault();
@@ -175,7 +181,7 @@
     if (data.ext > 0) {
       var ext = document.createElement("span");
       ext.className = "ext";
-      ext.title = "методов-расширений: " + data.ext;
+      ext.title = translate("extension_count") + data.ext;
       ext.textContent = "+" + data.ext;
       node.appendChild(ext);
     }
@@ -322,7 +328,7 @@
       e.node.appendChild(e.badge);
     }
     e.badge.textContent = e.total;
-    e.badge.title = "Комментариев (с учётом вложенных): " + e.total;
+    e.badge.title = translate("comment_count") + e.total;
   }
 
   // --- Клиентский поиск по всему дереву (с учётом вложенности) ---
@@ -528,7 +534,7 @@
     notice = document.createElement("p");
     notice.id = "search-empty";
     notice.className = "muted";
-    notice.textContent = "Ничего не найдено.";
+    notice.textContent = translate("no_results");
     treeEl.parentElement.appendChild(notice);
   }
 

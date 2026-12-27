@@ -30,7 +30,7 @@ public static class Layout
 
         return $"""
             <!doctype html>
-            <html lang="ru">
+            <html lang="{UiLanguage.Current}">
             <head>
               <meta charset="utf-8">
               <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -39,20 +39,20 @@ public static class Layout
               <link rel="stylesheet" href="/static/style.css">
               <link rel="stylesheet" href="/static/highlight.css">
             </head>
-            <body data-comments-enabled="{chrome.CommentsEnabled.ToString().ToLowerInvariant()}">
+            <body data-comments-enabled="{chrome.CommentsEnabled.ToString().ToLowerInvariant()}" data-ui-messages="{Esc(UiLanguage.CurrentMessages)}">
             <div class="layout">
               <aside class="sidebar">
                 <div class="sidebar-top">
                   <div class="brand">
                     <a class="brand-link" href="/">{brand}</a>
-                    <button type="button" id="theme-toggle" class="theme-toggle" title="Тема: системная" aria-label="Переключить тему"></button>
+                    <button type="button" id="theme-toggle" class="theme-toggle" title="{Esc(UiLanguage.Translate("theme_system"))}" aria-label="{Esc(UiLanguage.Translate("change_theme"))}"></button>
                   </div>
                   <div class="brand-meta">{source}{tfm}</div>
                   <div class="searchbox">
-                    <input type="search" name="q" id="q" placeholder="Поиск по API…" title="Stream Read — оба слова; Stream | Reader — любое; &quot;read data&quot; — фраза." value="{Esc(query)}" autocomplete="off" autofocus aria-describedby="search-hint">
-                    <button type="button" id="q-clear" class="search-clear" title="Очистить" hidden>&times;</button>
+                    <input type="search" name="q" id="q" placeholder="{Esc(UiLanguage.Translate("search_placeholder"))}" title="{UiLanguage.Translate("search_title")}" value="{Esc(query)}" autocomplete="off" autofocus aria-describedby="search-hint">
+                    <button type="button" id="q-clear" class="search-clear" title="{Esc(UiLanguage.Translate("clear"))}" hidden>&times;</button>
                   </div>
-                  <div class="search-hint" id="search-hint">Пробел — все слова; <code>|</code> — любое слово; кавычки — точная фраза.</div>
+                  <div class="search-hint" id="search-hint">{UiLanguage.Translate("search_hint")}</div>
                 </div>
                 <nav class="tree" id="tree"></nav>
               </aside>

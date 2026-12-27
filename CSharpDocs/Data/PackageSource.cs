@@ -12,7 +12,7 @@ public static class PackageSource
     /// <summary>
     /// Достаёт (xml, dll) из lib/&lt;tfm&gt;/ пакета, предпочитая net8.0.
     /// </summary>
-    public static (byte[] Xml, byte[] Dll, PackageMeta Meta) FromNupkg(string path)
+    public static (byte[] Xml, byte[] Dll, PackageMeta Meta) FromNupkg(string path, string language = "en")
     {
         using var zip = ZipFile.OpenRead(path);
 
@@ -33,9 +33,9 @@ public static class PackageSource
         }
 
         if (xmlEntry is null)
-            throw new InvalidOperationException($"В пакете {path} нет lib/*.xml");
+            throw new InvalidOperationException(string.Format(Web.UiLanguage.Translate("package_xml_missing", language), path));
         if (dllEntry is null)
-            throw new InvalidOperationException($"В пакете {path} нет lib/*.dll");
+            throw new InvalidOperationException(string.Format(Web.UiLanguage.Translate("package_dll_missing", language), path));
 
         return (ReadEntry(xmlEntry), ReadEntry(dllEntry), meta);
     }

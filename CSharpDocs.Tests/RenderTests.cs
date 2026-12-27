@@ -32,7 +32,7 @@ public class RenderTests
         var html = Pages.TypePage(type, "", []);
 
         Assert.Contains(type.Name, html);
-        Assert.Contains("Наследование", html);
+        Assert.Contains("Inheritance", html);
         Assert.Contains(type.Parent!.Name, html);
     }
 
@@ -158,7 +158,7 @@ public class RenderTests
     public void Home_Page_And_All_Comments()
     {
         var model = TestModel.LoadOrSkip();
-        Assert.Contains("Все комментарии", Pages.HomePage(model));
+        Assert.Contains("All comments", Pages.HomePage(model));
 
         var type = new ApiType { Name = "IPart", FullName = "Lib.IPart", Slug = "lib-ipart" };
         var modelWithType = new ApiModel();

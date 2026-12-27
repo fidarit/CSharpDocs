@@ -9,6 +9,7 @@ public sealed class Options
     public string DbPath { get; init; } = "comments.db";
     public string Version { get; init; } = "dev";
     public string Title { get; init; } = "API Docs";
+    public string DefaultLanguage { get; init; } = "en";
     public bool CommentsEnabled { get; init; }
     public bool McpEnabled { get; init; }
     public bool McpReadOnly { get; init; }
@@ -30,6 +31,9 @@ public sealed class Options
         var db = map.GetValueOrDefault("db") ?? "comments.db";
         var version = map.GetValueOrDefault("version") ?? "";
         var title = map.GetValueOrDefault("title") ?? "API Docs";
+        var language = map.GetValueOrDefault("language") ?? Environment.GetEnvironmentVariable("UI_LANGUAGE") ?? "en";
+        if (!Web.UiLanguage.IsSupported(language))
+            throw new ArgumentException($"Unsupported UI language: {language}. Supported languages: ru, en, es.");
         var mcpEnabled = ReadBooleanOption(map.GetValueOrDefault("mcp"), Environment.GetEnvironmentVariable("MCP_ENABLED"));
         var mcpReadOnly = ReadBooleanOption(map.GetValueOrDefault("mcp-read-only"), Environment.GetEnvironmentVariable("MCP_READ_ONLY"));
 
@@ -50,17 +54,17 @@ public sealed class Options
         {
             var package = nupkg ?? FindPackage(packageId)
                 ?? throw new InvalidOperationException(
-                    "Укажите -xml/-nupkg либо переменную окружения API_PACKAGE с именем NuGet-пакета");
-            var (pkgXml, pkgDll, meta) = PackageSource.FromNupkg(package);
+                    Web.UiLanguage.Translate("source_required", language));
+            var (pkgXml, pkgDll, meta) = PackageSource.FromNupkg(package, language);
             xmlData = pkgXml;
             dllData = pkgDll;
             packageMeta = meta;
             sourcePath = package;
-            Console.WriteLine($"Источник: {package} ({meta.Id} {meta.Version})");
+            Console.WriteLine(string.Format(Web.UiLanguage.Translate("package_source", language), package, meta.Id, meta.Version));
         }
 
         if (dllData.Length == 0)
-            throw new InvalidOperationException("Не найдена сборка (.dll) для чтения структуры типов");
+            throw new InvalidOperationException(Web.UiLanguage.Translate("assembly_required", language));
 
         if (version.Length == 0)
             version = DetectVersion(sourcePath);
@@ -75,6 +79,7 @@ public sealed class Options
             DbPath = db,
             Version = version,
             Title = title,
+            DefaultLanguage = language,
             CommentsEnabled = ReadBooleanOption(map.GetValueOrDefault("comments"), Environment.GetEnvironmentVariable("COMMENTS_ENABLED")),
             McpEnabled = mcpEnabled,
             McpReadOnly = mcpReadOnly,
